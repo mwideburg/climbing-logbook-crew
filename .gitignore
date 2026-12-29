@@ -1,0 +1,9 @@
+# Database exports hold personal data, and your copy of this repo is public
+backups/
+exports/
+# Local settings for AI coding tools
+.claude/
+.mcp.json
+.env*
+__pycache__/
+nul

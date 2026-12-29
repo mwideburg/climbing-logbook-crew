@@ -1,0 +1,33 @@
+# Syntax-checks every ES module under js/, on every push/PR.
+#
+# Each file is copied to .mjs so node parses it as an ES module. This checks
+# syntax only; imports are not resolved. The stamp check fails when a CSS or
+# JS file changed without running tools/stamp.py.
+#
+# The test job runs tests/run.py: the app in headless Chrome, with a fake
+# in-memory database and made-up data.
+name: syntax-check
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Syntax-check modules
+        run: |
+          files=$(find js -name '*.js' | sort)
+          test -n "$files"   # fail loudly if the folder moved
+          status=0
+          for f in $files; do
+            cp "$f" /tmp/check.mjs
+            node --check /tmp/check.mjs || { echo "::error file=$f::syntax error in $f"; status=1; }
+          done
+          exit $status
+      - name: Check file stamps
+        run: python3 tools/stamp.py --check
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the tests in headless Chrome
+        run: python3 tests/run.py

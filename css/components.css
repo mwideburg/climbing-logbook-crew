@@ -1,0 +1,419 @@
+/* Reusable pieces: header bar, buttons, fields, cards, session rows, status. */
+
+/* ---- Header bar ---- */
+.topbar {
+    background: var(--ink);
+    color: var(--on-ink);
+    padding: 20px var(--pad-screen);
+    padding-top: max(20px, env(safe-area-inset-top));
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+.topbar--sub { padding-top: max(16px, env(safe-area-inset-top)); padding-bottom: 16px; justify-content: flex-start; }
+.topbar__title { font-size: 22px; font-weight: 600; }
+.topbar--sub .topbar__title { font-size: 20px; flex-grow: 1; }
+.topbar__date { font-size: 15px; color: var(--on-ink-muted); }
+.topbar__back {
+    width: 44px; height: 44px; margin-left: -10px;
+    border: 0; background: transparent; color: var(--on-ink);
+    display: flex; align-items: center; justify-content: center;
+}
+
+/* ---- Buttons ---- */
+.btn {
+    width: 100%;
+    height: 64px;
+    border: 0;
+    border-radius: var(--radius-card);
+    font-size: 18px;
+    font-weight: 600;
+}
+.btn:disabled { opacity: 0.6; cursor: default; }
+.btn--primary { background: var(--ink); color: var(--on-ink); }
+.btn--amber { background: var(--amber); color: var(--ink); }
+
+.link-btn {
+    border: 0;
+    background: transparent;
+    padding: 10px 0;
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--ink);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.link-btn--quiet { color: var(--muted); font-weight: 400; }
+
+/* ---- Fields ---- */
+.field { display: flex; flex-direction: column; gap: 8px; }
+.field__label { font-size: 16px; font-weight: 500; color: var(--label); }
+.field__input,
+.field__select {
+    height: 56px;
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border-input);
+    border-radius: var(--radius-input);
+    padding: 0 16px;
+    font-size: 18px;
+    color: var(--ink);
+}
+.field__select {
+    appearance: none;
+    -webkit-appearance: none;
+    padding-right: 48px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 16px center;
+}
+.field__input:focus,
+.field__select:focus { outline: 2px solid var(--ink); outline-offset: 1px; }
+
+/* ---- Cards and session rows ---- */
+.card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-card);
+    overflow: hidden;
+}
+
+.session-row {
+    width: 100%;
+    min-height: 60px;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border: 0;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink);
+    text-align: left;
+}
+.session-row:first-child { border-top: 0; }
+.session-row:active { background: var(--page); }
+.session-row__marker {
+    width: 10px; height: 10px;
+    border-radius: 3px;
+    flex-shrink: 0;
+    background: var(--ink);
+}
+.session-row__marker--training { background: var(--amber); }
+.session-row__name { flex-grow: 1; font-size: 17px; font-weight: 500; }
+.session-row__date { font-size: 15px; color: var(--muted); white-space: nowrap; }
+
+.empty { padding: 20px 16px; color: var(--muted); text-align: center; }
+.error-text { color: var(--danger); }
+/* A failed load: what failed, with a Try Again button. */
+.load-error { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+
+/* ---- Status toast ---- */
+.status {
+    position: fixed;
+    left: 50%;
+    bottom: max(20px, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    width: calc(100% - 2 * var(--pad-screen));
+    max-width: calc(var(--max-width) - 2 * var(--pad-screen));
+    pointer-events: none;
+}
+/* Above the bottom bar, on screens with one: its button, padding and border, then a 12px gap. */
+.app:has(.bottom-bar) ~ .status { bottom: calc(60px + 16px + max(24px, env(safe-area-inset-bottom)) + 1px + 12px); }
+.status__msg {
+    padding: 14px 16px;
+    border-radius: var(--radius-input);
+    font-size: 16px;
+    font-weight: 500;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.12);
+}
+.status__msg--error { background: var(--danger-bg); color: var(--danger); border: 1px solid #fecaca; }
+.status__msg--success { background: var(--success-bg); color: var(--success); border: 1px solid #bbf7d0; }
+
+/* ---- Header Close button (Add Climb) ---- */
+.topbar__close {
+    width: 44px; height: 44px; margin-right: -10px; margin-left: auto;
+    border: 0; background: transparent; color: var(--on-ink);
+    display: flex; align-items: center; justify-content: center;
+}
+
+/* ---- Small secondary button (Add Climb) ---- */
+.btn-small {
+    height: 44px;
+    padding: 0 14px;
+    border: 1px solid var(--border-input);
+    border-radius: var(--radius-input);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 16px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.btn-small:disabled { opacity: 0.6; cursor: default; }
+
+.section-title { font-size: 19px; font-weight: 600; }
+
+/* ---- Fixed bottom bar (Save Session, Log Climb) ---- */
+.bottom-bar {
+    position: fixed;
+    left: 0; right: 0; bottom: 0;
+    padding: 16px var(--pad-screen) max(24px, env(safe-area-inset-bottom));
+    background: var(--page);
+    border-top: 1px solid var(--border);
+}
+.bottom-bar > * { display: block; max-width: calc(var(--max-width) - 2 * var(--pad-screen)); margin: 0 auto; }
+.btn--bar { height: 60px; }
+
+/* ---- Textarea ---- */
+.field__textarea {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border-input);
+    border-radius: var(--radius-input);
+    padding: 12px 14px;
+    font-size: 16px;
+    line-height: 1.5;
+    color: var(--ink);
+    resize: vertical;
+}
+.field__textarea::placeholder { color: var(--subtle); }
+.field__textarea:focus,
+.field__input:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px; }
+
+/* ---- Picker: a box with the native control invisibly on top ---- */
+.picker {
+    position: relative;
+    height: 48px;
+    display: flex;
+    align-items: center;
+    padding: 0 14px;
+    background: var(--surface);
+    border: 1px solid var(--border-input);
+    border-radius: var(--radius-input);
+    font-size: 16px;
+    color: var(--ink);
+    overflow: hidden;
+}
+.picker:focus-within { outline: 2px solid var(--ink); outline-offset: 1px; }
+.picker__text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.picker__text--placeholder { color: var(--muted); }
+.picker__control {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    border: 0;
+    margin: 0;
+    font-size: 16px;   /* 16px+ stops iOS zooming in on focus */
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+/* ---- Rating row ---- */
+.rating {
+    display: grid;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    gap: 4px;
+}
+.rating__btn {
+    height: 48px;
+    padding: 0;
+    border: 1px solid var(--border-input);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 16px;
+}
+.rating__btn--on { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+
+/* ---- Segmented buttons (send status) ---- */
+.segmented {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+}
+.segmented__btn {
+    height: 52px;
+    padding: 0;
+    border: 1px solid var(--border-input);
+    border-radius: var(--radius-input);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 16px;
+    font-weight: 500;
+}
+.segmented__btn--on { background: var(--ink); border-color: var(--ink); color: var(--on-ink); }
+.segmented--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* ---- Stepper ---- */
+.stepper {
+    padding: 12px 12px 12px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+.stepper__label { font-size: 17px; font-weight: 500; }
+.stepper__controls { display: flex; align-items: center; gap: 6px; }
+.stepper__btn {
+    width: 56px; height: 56px;
+    border: 1px solid var(--border-input);
+    border-radius: var(--radius-input);
+    background: var(--surface);
+    color: var(--ink);
+    display: flex; align-items: center; justify-content: center;
+}
+.stepper__btn:disabled { opacity: 0.4; cursor: default; }
+.stepper__value { min-width: 64px; text-align: center; font-size: 40px; font-weight: 600; line-height: 1; }
+
+/* ---- Checkbox rows ---- */
+.check-row {
+    position: relative;
+    min-height: 56px;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-top: 1px solid var(--border);
+    font-size: 17px;
+    font-weight: 500;
+    cursor: pointer;
+}
+.check-row:first-child { border-top: 0; }
+.check-row__input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.check-row__box {
+    width: 28px; height: 28px;
+    border: 2px solid var(--on-ink-muted);
+    border-radius: 7px;
+    display: flex; align-items: center; justify-content: center;
+    color: transparent;
+}
+.check-row__input:checked + .check-row__box { background: var(--amber); border-color: var(--amber); color: var(--ink); }
+.check-row__input:focus-visible + .check-row__box { outline: 2px solid var(--ink); outline-offset: 2px; }
+.check-row__box svg { stroke-width: 3; }
+
+/* ---- Tags and climb rows ---- */
+.tag {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.tag--project { background: #fef3c7; color: #92400e; }
+.tag--sent { background: #dcfce7; color: #166534; }
+.tag--plain { background: #f1f5f9; color: var(--muted); }
+
+.climb-row {
+    width: 100%;
+    min-height: 56px;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border: 0;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--ink);
+    text-align: left;
+}
+.climb-row:active { background: var(--page); }
+.climb-row:first-child { border-top: 0; }
+.climb-row__name { flex-grow: 1; font-size: 17px; font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
+.climb-row__attempts { font-size: 15px; color: var(--muted); }
+.climb-row__grade { width: 36px; text-align: right; font-size: 16px; }
+
+/* ---- Danger and secondary buttons (deletes) ---- */
+.btn--danger { background: var(--danger); color: var(--on-ink); }
+.btn--secondary { height: 56px; background: var(--surface); color: var(--ink); border: 1px solid var(--border-input); font-weight: 500; }
+.link-btn--danger { color: #b91c1c; text-decoration: none; font-size: 17px; height: 48px; padding: 0; }
+.link-btn:disabled { opacity: 0.6; cursor: default; }
+
+/* ---- Bottom sheet (delete confirmation) ---- */
+.sheet { position: fixed; inset: 0; z-index: 10; }
+.sheet__backdrop { position: absolute; inset: 0; background: rgba(15, 23, 42, 0.55); }
+.sheet__panel {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    max-width: var(--max-width);
+    margin: 0 auto;
+    background: var(--surface);
+    border-radius: 20px 20px 0 0;
+    padding: 24px var(--pad-screen) max(28px, env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.sheet__title { font-size: 22px; font-weight: 600; }
+.sheet__text { margin-bottom: 8px; font-size: 17px; line-height: 1.5; color: var(--ink-hover); }
+
+/* ---- Stepper variants (training) ---- */
+/* Column: label, big value, buttons under it (the next set's Reps and Weight). */
+.stepper--column { padding: 0; flex-direction: column; justify-content: flex-start; gap: 6px; }
+.stepper--column .stepper__label { font-size: 16px; color: var(--label); }
+/* Fixed sizes (here and in compact) so a typed value and a plain one line up. Tall enough for
+   iOS Safari, which gives a text box at least the font's normal line height (about 63px at 48px). */
+.stepper--column .stepper__value { height: 68px; font-size: 48px; line-height: 66px; border-bottom: 2px solid transparent; }
+.stepper--column .stepper__controls { gap: 8px; }
+.stepper--column .stepper__btn { width: 64px; background: var(--page); }
+/* Compact: a row with smaller buttons, for editing a logged set in place. */
+.stepper--compact { padding: 0; }
+.stepper--compact .stepper__label { font-size: 16px; color: var(--label); }
+.stepper--compact .stepper__controls { gap: 4px; }
+.stepper--compact .stepper__btn { width: 48px; height: 48px; }
+.stepper--compact .stepper__value { width: 72px; height: 40px; font-size: 26px; line-height: 38px; border-bottom: 2px solid transparent; }
+/* A typed value (weight): looks like the number, with an underline to show it can be typed. */
+.stepper__input {
+    width: 120px;
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+    border: 0;
+    border-bottom: 2px solid #cbd5e1;
+    border-radius: 0;
+    background: transparent;
+    color: var(--ink);
+    font-family: var(--font-mono);
+}
+.stepper .stepper__input { border-bottom-color: #cbd5e1; }
+.stepper .stepper__input:focus { outline: none; border-bottom-color: var(--ink); }
+
+/* ---- Logged set rows ---- */
+.set-row {
+    width: 100%;
+    height: 44px;
+    padding: 0;
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    border: 0;
+    border-top: 1px solid #f1f5f9;
+    background: transparent;
+    color: var(--ink);
+    font-size: 17px;
+    text-align: left;
+}
+.set-row:active { background: var(--page); }
+.set-row:disabled { color: var(--ink); cursor: default; }
+.set-row__n { color: var(--subtle); }
+.set-row__weight { text-align: right; }
+.set-row__notes { padding: 0 0 8px 48px; font-size: 15px; color: var(--muted); overflow-wrap: anywhere; }
+
+.set-edit {
+    margin: 4px -8px;
+    padding: 12px;
+    border: 2px solid var(--amber);
+    border-radius: var(--radius-card);
+    background: #fffbeb;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.set-edit__title { font-size: 16px; font-weight: 600; }
+.set-edit__buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 4px; }
+.set-edit__buttons .btn { height: 48px; border-radius: var(--radius-input); font-size: 16px; }
+.btn--outline-danger { background: var(--surface); color: #b91c1c; border: 1px solid #fca5a5; font-weight: 500; }
