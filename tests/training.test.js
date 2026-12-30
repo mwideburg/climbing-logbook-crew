@@ -119,7 +119,7 @@ async function hangboard() {
     await newTraining('Hangboard');
     eq('hangboard: edges go up in fives', offered('Edge'), ['5', '10', '15', '20', '25', '30']);
     eq('hangboard: hang times go up in ones', [offered('Hang').length, offered('Hang')[1]], [31, '1']);
-    const middle = (label) => { const el = wheel(label, '.training__entry'); return el.children[Math.round(el.scrollTop / 52)].textContent; };
+    const middle = (label) => { const el = wheel(label, '.training__entry'); return el.children[Math.round(el.scrollTop / el.firstElementChild.offsetHeight)].textContent; };
     eq('hangboard: the wheels start on 0 lb, 20 mm and 10 s', ['Weight', 'Edge', 'Hang'].map(middle), ['0', '20', '10']);
     await pick('Edge', '25'); await pick('Hang', '8');
     check('hangboard: no reps', !$('.training__entry').textContent.includes('Reps'));

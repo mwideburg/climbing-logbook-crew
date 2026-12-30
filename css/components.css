@@ -368,28 +368,48 @@
 .clock__label { font-size: 15px; font-weight: 400; color: var(--muted); }
 .clock__big { font-size: min(52px, 13vw); font-weight: 600; line-height: 1.1; }
 
-/* ---- Wheel picker: three rows, the picked value in the middle one ---- */
-.wheels { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
-.wheel { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+/* ---- Wheel picker: a drum of five 44px rows, the picked value in the middle one ---- */
+.wheels { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+.wheel { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
 .wheel__label { font-size: 15px; color: var(--label); white-space: nowrap; }
 .wheel__window { position: relative; width: 100%; }
-/* The band behind the picked value. */
+/* The band behind the picked values, joined up across wheels side by side. */
 .wheel__window::before {
-    content: ''; position: absolute; left: 0; right: 0; top: 52px; height: 52px;
-    background: var(--page); border: 1px solid var(--border-input); border-radius: var(--radius-input);
+    content: ''; position: absolute; left: 0; right: 0; top: 88px; height: 44px; background: var(--border);
 }
+.wheel:first-child .wheel__window::before { border-radius: var(--radius-input) 0 0 var(--radius-input); }
+.wheel:last-child .wheel__window::before { border-radius: 0 var(--radius-input) var(--radius-input) 0; }
+.sheet .wheel .wheel__window::before { border-radius: var(--radius-input); }
 .wheel__list {
     position: relative;   /* above the band */
-    height: 156px; padding: 52px 0;
+    height: 220px; padding: 88px 0;
     overflow-y: scroll; overscroll-behavior: contain; scroll-snap-type: y mandatory;
-    scrollbar-width: none; text-align: center; cursor: pointer; user-select: none; -webkit-user-select: none;
+    scrollbar-width: none; text-align: center; cursor: grab; user-select: none; -webkit-user-select: none;
+    -webkit-mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent);
+    mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent);
 }
 .wheel__list::-webkit-scrollbar { display: none; }
-.wheel__item { height: 52px; line-height: 52px; font-size: 22px; color: var(--subtle); scroll-snap-align: center; }
-.wheel__item--on { font-size: 32px; font-weight: 600; color: var(--ink); }
-.set-edit .wheels { gap: 4px; }
+.wheel__list--drag { scroll-snap-type: none; cursor: grabbing; }
+.wheel__item {
+    height: 44px; line-height: 44px; font-size: 28px; color: var(--subtle); scroll-snap-align: center;
+    transform: perspective(300px) rotateX(75deg); transition: transform 0.12s;
+}
+.wheel__item--on { transform: none; font-weight: 600; color: var(--ink); }
+.wheel__item--near.wheel__item--above { transform: perspective(300px) rotateX(32deg) scale(0.92); }
+.wheel__item--near.wheel__item--below { transform: perspective(300px) rotateX(-32deg) scale(0.92); }
+.wheel__item--far.wheel__item--above { transform: perspective(300px) rotateX(58deg) scale(0.82); }
+.wheel__item--far.wheel__item--below { transform: perspective(300px) rotateX(-58deg) scale(0.82); }
+/* Where the browser can, the curve follows the finger instead of changing row by row. */
+@supports (animation-timeline: view()) {
+    .wheel__item { transition: none; animation: wheel-turn linear both; animation-timeline: view(block); }
+}
+@keyframes wheel-turn {
+    0% { transform: perspective(300px) rotateX(-80deg) scale(0.75); }
+    50% { transform: perspective(300px) rotateX(0deg) scale(1); }
+    100% { transform: perspective(300px) rotateX(80deg) scale(0.75); }
+}
 .set-edit .wheel__label { font-size: 13px; }
-.set-edit .wheel__item--on { font-size: 26px; }
+.set-edit .wheel__item { font-size: 24px; }
 
 /* ---- Hang timer: amber while getting ready, green while hanging ---- */
 .hang {

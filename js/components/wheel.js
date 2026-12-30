@@ -1,5 +1,6 @@
-// A wheel picker: a short list of values you flick up or down, with the picked
-// one in the middle. Used for the hangboard's weight, edge and times.
+// A wheel picker, like the drum on a phone's timer: values you flick up or down
+// (or drag with a mouse), curving away above and below the picked one in the
+// middle. Used for the hangboard's weight, edge and times.
 //
 // Picking a value must not redraw the screen, or the wheel would stop under
 // the finger, so onPick stores it with { quiet: true } and the wheel marks the
@@ -21,7 +22,7 @@ export function wheel({ label, value, values, onPick, text = String }) {
     let picked = items.indexOf(value);
 
     const options = items.map((v, i) => h('div', {
-        class: ['wheel__item', i === picked && 'wheel__item--on'], 'aria-hidden': 'true',
+        class: itemClass(i - picked), 'aria-hidden': 'true',
         onClick: () => list.scrollTo({ top: i * rowHeight(list), behavior: 'smooth' }),
     }, shown(v)));
 
@@ -35,9 +36,13 @@ export function wheel({ label, value, values, onPick, text = String }) {
             if (!row) return;
             const i = Math.min(items.length - 1, Math.max(0, Math.round(list.scrollTop / row)));
             if (i === picked) return;
-            options[picked].classList.remove('wheel__item--on');
-            options[i].classList.add('wheel__item--on');
+            const before = picked;
             picked = i;
+            for (const at of [before, i]) {
+                for (let n = Math.max(0, at - 2); n <= Math.min(items.length - 1, at + 2); n++) {
+                    options[n].className = itemClass(n - picked);
+                }
+            }
             list.dataset.index = i;
             list.setAttribute('aria-valuetext', shown(items[i]));
             if (items[i] === null) return;
@@ -50,11 +55,45 @@ export function wheel({ label, value, values, onPick, text = String }) {
             e.preventDefault();
             list.scrollTop = (picked + by) * rowHeight(list);
         },
+        onPointerdown: (e) => { if (e.pointerType === 'mouse' && e.button === 0) dragWith(list, e, () => picked); },
     }, options);
 
     return h('div', { class: 'wheel' },
         h('span', { class: 'wheel__label' }, label),
         h('div', { class: 'wheel__window' }, list));
+}
+
+/** How an item looks by its distance from the picked one: the middle, one away, two away or hidden. */
+function itemClass(away) {
+    const kind = ['on', 'near', 'far'][Math.abs(away)];
+    return `wheel__item${kind ? ` wheel__item--${kind}` : ''}${kind && away ? (away < 0 ? ' wheel__item--above' : ' wheel__item--below') : ''}`;
+}
+
+/** Turns the wheel with a held mouse button. Touch and trackpads already scroll it. */
+function dragWith(list, down, picked) {
+    const from = list.scrollTop;
+    let dragging = false;
+    const move = (e) => {
+        const by = down.clientY - e.clientY;
+        if (!dragging && Math.abs(by) < 4) return;   // still a click on a value
+        if (!dragging) {
+            dragging = true;
+            list.setPointerCapture(down.pointerId);   // so letting go doesn't click a value
+            list.classList.add('wheel__list--drag');
+        }
+        list.scrollTop = from + by;
+    };
+    const end = () => {
+        window.removeEventListener('pointermove', move);
+        window.removeEventListener('pointerup', end);
+        window.removeEventListener('pointercancel', end);
+        if (!dragging) return;
+        list.scrollTo({ top: picked() * rowHeight(list), behavior: 'smooth' });
+        setTimeout(() => list.classList.remove('wheel__list--drag'), 300);   // snapping again once it has settled
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
 }
 
 const rowHeight = (list) => list.firstElementChild.offsetHeight;
