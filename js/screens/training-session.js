@@ -13,6 +13,7 @@
 //   today,       'YYYY-MM-DD'
 //   now,         the time in milliseconds, for the hang timer
 //   clock,       { total, rest } for the hangboard clock, or null to hide it
+//   running,     whether the hangboard clock is running, so Save Session ends it
 //   readySeconds,   the count before a hang: 5 or 10
 //   session,     state.training (see state.js)
 //   exercises,   active exercise names, or null while loading
@@ -25,7 +26,7 @@
 //            startHang(), askHang(), stopHang(), cancelTimer(), setHeld(n),
 //            finishHang(completed), setCompleted(bool), pickHeld(n) (hangboard only),
 //            typeWeight(target, text), logSet(), editSet(trainingId), doneEdit(),
-//            askDeleteSet(), cancelDeleteSet(), confirmDeleteSet(), save(), retry(),
+//            askDeleteSet(), cancelDeleteSet(), confirmDeleteSet(), save(), keepGoing(), retry(),
 //            retryExercises(),
 //            askDeleteSession(), cancelDeleteSession(), confirmDeleteSession() }
 //   target is 'entry' (the next set) or 'edit' (the set being edited).
@@ -93,9 +94,17 @@ export function render(container, data, actions) {
         ),
         h('div', { class: 'bottom-bar' },
             h('button', {
-                type: 'button', class: 'btn btn--primary btn--bar',
+                type: 'button', class: ['btn', data.running ? 'btn--secondary' : 'btn--primary', 'btn--bar'],   // quieter mid-workout
                 disabled: busy || s.deletingSession, onClick: actions.save,
-            }, s.saving ? 'Saving…' : (s.startedHere ? 'Save Session' : 'Save Changes'))),
+            }, s.saving ? 'Saving…' : (s.startedHere || data.running ? 'Save Session' : 'Save Changes'))),
+        ...(s.confirmingEnd ? [confirmSheet({
+            title: 'Finished training?',
+            text: endText(s.sets),
+            confirmLabel: 'Save Session', busyLabel: 'Saving…', cancelLabel: 'Keep Going', danger: false,
+            busy: s.saving,
+            onConfirm: actions.save,
+            onCancel: actions.keepGoing,
+        })] : []),
         ...(s.confirmingSessionDelete ? [confirmSheet({
             title: 'Delete this session?',
             ...sessionDeletePrompt(s, s.sets.length, data.today),
@@ -135,6 +144,13 @@ function setText(set, joiner) {
     return isHangExercise(set.exercise)
         ? `${addedWeightText(set.weight)}, ${hangText(set)}`
         : `${repsText(set.reps)}${joiner}${weightText(set.weight)}`;
+}
+
+/** What Save Session ends: '3 reps logged. …' */
+function endText(sets) {
+    const n = sets.filter(x => isHangExercise(x.exercise)).length;
+    const reps = n === 1 ? '1 rep is' : `${n || 'No'} reps are`;
+    return `${reps} logged. Saving stops the clock and closes this session.`;
 }
 
 const deleteLabel = (exercise) => (isHangExercise(exercise) ? 'Delete Rep' : 'Delete Set');
@@ -196,6 +212,14 @@ function openCard(name, s, data, actions) {
     const line = last && last !== 'loading' ? lastLine(last, data.today, isHangExercise(name)) : null;
     const editing = s.editing && sets.some(x => x.trainingId === s.editing.trainingId);
 
+    const hang = isHangExercise(name);
+    const rows = sets.map((set, i) => (s.editing?.trainingId === set.trainingId
+        ? editPanel(i + 1, s, actions)
+        : setRow(i + 1, set, s, actions)));
+    // Hangboard: newest first, under the controls, so Start Hang stays put however many reps there are.
+    const list = sets.length > 0 && h('div', { class: 'training__sets' }, hang ? rows.reverse() : rows);
+    const next = !editing && entry(sets.length + 1, s, data, actions);
+
     return h('section', { class: 'card training__card', 'aria-label': name },
         h('div', { class: 'training__card-head' },
             h('h2', { class: 'training__name' }, name),
@@ -207,11 +231,7 @@ function openCard(name, s, data, actions) {
                 })),
         ),
         line && h('p', { class: 'training__last mono' }, line),
-        sets.length > 0 && h('div', { class: 'training__sets' },
-            sets.map((set, i) => (s.editing?.trainingId === set.trainingId
-                ? editPanel(i + 1, s, actions)
-                : setRow(i + 1, set, s, actions)))),
-        !editing && entry(sets.length + 1, s, data, actions),
+        hang ? [next, list] : [list, next],
     );
 }
 

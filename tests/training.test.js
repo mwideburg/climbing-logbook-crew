@@ -160,9 +160,12 @@ async function hangboard() {
     await until(() => /rep 2 logged/.test(lastStatus()));
     const held = setsOf(id).at(-1);
     eq('hang timer: a failed rep keeps the seconds held', [held.completed, held.held_seconds, held.hang_seconds], [false, 3, 8]);
-    check('hang timer: the row says so', $$('.training__set')[1].textContent.includes('3/8 s') && $$('.training__set')[1].textContent.endsWith('Failed'), $$('.training__set')[1].textContent);
+    check('hang timer: the row says so', $$('.training__set')[0].textContent.includes('3/8 s') && $$('.training__set')[0].textContent.endsWith('Failed'), $$('.training__set')[0].textContent);
 
     const time = (el) => el.textContent.split(':').reduce((sum, n) => sum * 60 + Number(n), 0);
+    check('hangboard: a rep keeps the session open, ready for the next', location.hash.endsWith(id) && byText('button', 'Start Hang') && !$('.hang'));
+    eq('hangboard: newest rep first', $$('.set-row__n').map(el => el.textContent), ['2', '1']);
+    check('hangboard: reps are under the controls', byText('button', 'Start Hang').compareDocumentPosition($('.training__sets')) & Node.DOCUMENT_POSITION_FOLLOWING);
     check('hangboard clock: rest is large after a rep', $('.clock--rest') && time($('#clock-rest')) <= 2, $('.clock').textContent);
     const total = time($('#clock-total'));
     check('hangboard clock: counts from Start Hang', total >= 13 && total <= 16, String(total));
@@ -178,7 +181,7 @@ async function hangboard() {
     eq('hang timer: a full hang is completed', [setsOf(id).at(-1).completed, setsOf(id).at(-1).held_seconds], [true, 8]);
     const rest = setsOf(id).at(-1).rest_seconds;
     check('hangboard clock: the rest before a rep is saved', rest >= 13 && rest <= 16, String(rest));
-    check('hangboard clock: and shown', $$('.training__set')[2].textContent.includes(`Rest 0:${rest}`), $$('.training__set')[2].textContent);
+    check('hangboard clock: and shown', $$('.training__set')[0].textContent.includes(`Rest 0:${rest}`), $$('.training__set')[0].textContent);
 
     byText('.training__ready button', '5 sec').click();
     byText('button', 'Start Hang').click();
@@ -198,7 +201,15 @@ async function hangboard() {
     check('hangboard clock: still counting after reopening', $('.clock--rest') && time($('#clock-total')) >= 30, $('.clock')?.textContent);
     await addExercise('Squat');
     check('hangboard clock: hidden with another exercise open', !$('.clock'));
-    await save();
+    saveBtn().click();
+    check('hangboard: Save Session asks before ending the workout', /^3 reps are logged/.test($('.sheet__text')?.textContent) && row(id).hangboard_seconds === null);
+    byText('.sheet button', 'Keep Going').click();
+    check('hangboard: Keep Going stays in the session', !$('.sheet') && $('.training') && location.hash.endsWith(id));
+    saveBtn().click();
+    clear();
+    byText('.sheet button', 'Save Session').click();
+    await until(() => /Session saved/.test(lastStatus()));
+    await sleep(50);
     check('hangboard clock: Save Session stores the total', row(id).hangboard_seconds >= 30, String(row(id).hangboard_seconds));
     await home();
     check('hangboard clock: the lists show it', $$('.session-row__name').some(el => /^Training · (<1|1) min$/.test(el.textContent)));

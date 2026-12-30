@@ -58,7 +58,8 @@ let state = {
     //   last { [exercise]: { reps, weight, date } | null | 'loading' },
     //   editing { key (this edit's own), trainingId, reps, weight, saving,
     //   and for hangboard edgeMm, hangSeconds, completed, heldSeconds } | null,
-    //   confirmingDelete (a set's ID) | null, deleting, loading, loadError,
+    //   confirmingDelete (a set's ID) | null, confirmingEnd (Save Session was
+    //   tapped while the hangboard clock runs), deleting, loading, loadError,
     //   notFound, dirty, saving, logging, leaving }. null = none open.
     training: null,
     readySeconds: null,        // seconds to get ready before a hang (5 or 10); null = not chosen since the app opened

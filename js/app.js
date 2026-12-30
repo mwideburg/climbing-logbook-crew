@@ -129,6 +129,7 @@ function renderTraining(s) {
         now,
         clock,
         readySeconds: readySeconds(),
+        running: clockRunning(s.training, now),
         session: s.training,
         exercises: s.exercises,
         exercisesError: s.exercisesError,
@@ -590,6 +591,7 @@ function newTrainingDraft() {
         last: {},
         editing: null,
         confirmingDelete: null,
+        confirmingEnd: false,
         deleting: false,
         loading: false, loadError: null, notFound: false,
         dirty: false,
@@ -1051,11 +1053,17 @@ const trainingActions = {
     async save() {
         const t = state.get().training;
         if (editChanged(t) && !confirm('Your changes to the open set aren’t saved. Save the session anyway?')) return;
-        if (!(await saveTraining({ finish: true }))) return;
+        // While the hangboard clock runs, Save Session ends the workout, so it asks first.
+        if (clockRunning(t, Date.now()) && !t.confirmingEnd) return updateTraining({ confirmingEnd: true });
+        const saved = await saveTraining({ finish: true });
+        patchDraft(t.key, { confirmingEnd: false });
+        if (!saved) return;
         // The question above covered the open set as it was then, not changes made since.
         const now = openDraft(t.key);
         finishSave(t, !!now && now.editing !== t.editing && editChanged(now));
     },
+
+    keepGoing: () => updateTraining({ confirmingEnd: false }),
 
     askDeleteSession: () => updateTraining({ confirmingSessionDelete: true }),
     cancelDeleteSession: () => updateTraining({ confirmingSessionDelete: false }),

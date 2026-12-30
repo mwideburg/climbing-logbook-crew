@@ -388,6 +388,9 @@
     -webkit-mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent);
     mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent);
 }
+/* Keyboard focus goes on the band: the fade would cut off an outline around the drum. */
+.wheel__list:focus-visible { outline: none; }
+.wheel__window:has(.wheel__list:focus-visible)::before { outline: 2px solid var(--ink); }
 .wheel__list::-webkit-scrollbar { display: none; }
 .wheel__list--drag { scroll-snap-type: none; cursor: grabbing; }
 .wheel__item {
