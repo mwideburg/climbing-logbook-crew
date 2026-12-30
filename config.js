@@ -7,5 +7,5 @@
 window.LOGBOOK_CONFIG = {
     supabaseUrl: 'https://rgyipbdobrllelgjhomj.supabase.co',
     supabaseKey: 'sb_publishable_OHqvsevLDt5TmDp6_s88fA_Ui2NKKyc',
-    boardseshClientId: 'BeqLHFpKWWNfusyDsiGFGyAMCmBuLhcx',   // optional, for Sync Boards (BOARDSESH.md); it isn't a secret
+    boardseshClientId: 'LXmuOusqqvCrgfiIBuKwMPkpvkIONDgK',   // optional, for Sync Boards (BOARDSESH.md); it isn't a secret
 };
