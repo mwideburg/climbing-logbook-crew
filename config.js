@@ -5,6 +5,6 @@
 // Use the PUBLISHABLE key (it starts with "sb_publishable_"). NEVER put a
 // secret key, a service_role key or a password here: this file is public.
 window.LOGBOOK_CONFIG = {
-    supabaseUrl: 'YOUR_PROJECT_URL',
-    supabaseKey: 'YOUR_PUBLISHABLE_KEY',
+    supabaseUrl: 'https://rgyipbdobrllelgjhomj.supabase.co',
+    supabaseKey: 'sb_publishable_OHqvsevLDt5TmDp6_s88fA_Ui2NKKyc',
 };
