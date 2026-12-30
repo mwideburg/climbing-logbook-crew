@@ -28,6 +28,7 @@ Locations and exercises: [CUSTOMIZE.md](CUSTOMIZE.md). The easiest way for the u
 | `config.js` | The user's Supabase URL and publishable key. The only code file they need to edit |
 | `setup.sql` | Tables, security and starting lists; run once |
 | `VOICE.md`, `add-voice-logging.sql`, `supabase/` | Logging climbs by talking to an AI |
+| `BOARDSESH.md`, `add-boardsesh.sql` | Bringing in board climbs from Boardsesh |
 | `ai/` | Instructions and prompts for querying the data |
 | `js/`, `css/`, `index.html` | The app: plain HTML, CSS and JavaScript, no build step |
 | `TECHNICAL.md` | Read this before changing any code |

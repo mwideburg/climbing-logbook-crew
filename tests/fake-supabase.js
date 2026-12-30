@@ -82,6 +82,13 @@ class Query {
             window.__writes.push({ table: this.table, op: 'insert', row: structuredClone(row) });
         } else if (this.op === 'upsert') {
             if (this.onConflict && this.onConflict !== key) return { data: null, error: { message: 'no unique constraint matching the ON CONFLICT specification', code: '42P10' } };
+            if (Array.isArray(this.payload)) {
+                const taken = this.payload.some(p => p.external_id && rows.some(r => r.external_id === p.external_id && r[key] !== p[key]));
+                if (taken) return { data: null, error: { message: 'duplicate key', code: '23505' } };
+                const many = this.payload;
+                for (const one of many) { this.payload = one; this.answer(visitor); }
+                return { data: null, error: null };
+            }
             let row = rows.find(r => r[key] === this.payload[key]);
             if (row) Object.assign(row, this.payload, { updated_at: new Date().toISOString() });
             else { row = { created_at: new Date().toISOString(), updated_at: null, ...this.payload }; rows.push(row); }

@@ -19,7 +19,7 @@ const climb = {
   result: z.enum(['Flash', 'Send', 'Attempt', 'Gave Up']).describe(
     'Flash = sent on the first try ever. Send = sent. Attempt = not sent yet. Gave Up = stopped trying. If the user didn’t say, ASK; effort or excitement doesn’t mean it was sent.'),
   attempts: z.number().int().min(1).max(999).describe('Tries in this session. "It took me 3 attempts" = Send with 3. Ask if it’s missing, except for a flash (1).'),
-  board: z.enum(['Kilter', 'Tension', 'MoonBoard']).describe('For a board climb, with angle, name and grade. Ask for whichever is missing.'),
+  board: z.enum(['Kilter', 'Tension', 'Decoy', 'So iLL', 'MoonBoard']).describe('For a board climb, with angle, name and grade. Ask for whichever is missing.'),
   angle: z.number().int().min(0).max(70).describe('The board’s angle in degrees. If the user didn’t say it for this climb, ask, offering the last one: "Still 20?"'),
   effort: z.enum(['Easy', 'Moderate', 'Hard', 'Limit']).describe(
     '"Kind of hard" = Moderate. "Hard" = Hard. "Extremely difficult" or "full effort" = Limit. Leave out if the user didn’t say.'),

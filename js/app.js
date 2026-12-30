@@ -4,6 +4,7 @@
 
 import * as state from './state.js';
 import * as db from './db.js';
+import * as boardsesh from './boardsesh.js';
 import * as router from './router.js';
 import { SESSION_FIELDS, CLIMB_FIELDS, TRAINING_FIELDS, validate } from './fields.js';
 import { localToday, climbName } from './logic/format.js';
@@ -29,6 +30,8 @@ import * as addClimbScreen from './screens/add-climb.js';
 import * as trainingScreen from './screens/training-session.js';
 import * as sessionsScreen from './screens/sessions.js';
 import * as approveScreen from './screens/approve.js';
+import * as syncScreen from './screens/sync.js';
+import { compare, withGym, syncProblem } from './logic/board-sync.js';
 import { withRules } from './logic/climb-rules.js';
 
 const root = document.getElementById('app');
@@ -67,11 +70,19 @@ function render(s) {
                 recentSessions: s.recentSessions,
                 error: s.homeError,
                 locationsError: s.locationsError,
+                canSync: boardsesh.available,
             }, homeActions);
             break;
         case 'sessions':
             if (s.sessionList) {
                 sessionsScreen.render(root, { today: localToday(), list: s.sessionList }, sessionsActions);
+            }
+            break;
+        case 'sync':
+            if (s.sync) {
+                syncScreen.render(root, {
+                    today: localToday(), locations: s.locations || [], connected: boardsesh.connected(), sync: s.sync,
+                }, syncActions);
             }
             break;
         case 'newTraining':
@@ -229,15 +240,139 @@ const homeActions = {
     startTraining: () => router.go('newTraining'),
     openSession: (sessionId) => router.go('session', { sessionId }),
     viewAll: () => router.go('sessions'),
+    syncBoards: () => router.go('sync'),
     retry: () => loadHome(),
     async signOut() {
         try {
             await db.signOut();
+            boardsesh.forget();
             showStatus('Signed out');
         } catch (err) {
             showStatus(err.message, 'error');
         }
     },
+};
+
+// ---- Sync Boards ----
+// Reads the Boardsesh logbook, shows what isn't here yet, and saves what's
+// chosen. It only adds climbs, except for changes the user accepts.
+
+const newSync = () => ({ phase: 'start', error: null, found: 0, groups: [], changes: [], known: 0, leftOut: 0, sessions: [], added: [], open: [], saved: 0 });
+let syncRun = 0;   // a newer run, or leaving the screen, makes older answers stale
+
+function updateSync(patch) {
+    state.set({ sync: { ...state.get().sync, ...patch } });
+}
+
+/** Coming back from Boardsesh's own page: its answer lasts a minute, so this doesn't wait for anything else. */
+async function finishConnecting(finish) {
+    const token = ++syncRun;
+    updateSync({ phase: 'connecting' });
+    let error = null;
+    try {
+        await finish();
+    } catch (err) {
+        error = err.message;
+    }
+    if (token !== syncRun) return;
+    updateSync({ phase: 'start', error });
+    if (!error && state.get().user) loadSync();
+}
+
+async function loadSync() {
+    if (!boardsesh.connected()) return;
+    const token = ++syncRun;
+    const current = () => token === syncRun;
+    updateSync({ ...newSync(), phase: 'loading' });
+    try {
+        const [ticks, log, locations] = await Promise.all([
+            boardsesh.getTicks(found => current() && updateSync({ found })),
+            db.getBoardLog(),
+            state.get().locations || db.getLocations(),
+        ]);
+        if (!current()) return;
+        state.set({ locations });
+        const { groups, links, changes, known, leftOut } = compare(ticks, log.climbs, locations);
+        await db.linkClimbs(links);
+        if (!current()) return;
+        // IDs are given once, here, so trying to save again can't add a climb twice.
+        for (const climb of groups.flatMap(g => g.climbs)) Object.assign(climb, { climbId: db.newId('C'), gradeMissing: !climb.grade });
+        updateSync({
+            phase: 'review', groups, known, leftOut, sessions: log.sessions,
+            changes: changes.map(c => ({ ...c, on: true })),
+            open: groups.length <= 3 ? groups.map(g => g.key) : [],
+        });
+    } catch (err) {
+        if (!current()) return;
+        if (err instanceof db.DbError) handleDbError(err);
+        updateSync({ phase: 'start', error: err.message });
+    }
+}
+
+async function saveSync() {
+    const { sync } = state.get();
+    if (sync.phase !== 'review') return;
+    const problem = syncProblem(sync.groups);
+    if (problem) {
+        showStatus(problem, 'error');
+        return;
+    }
+    const token = syncRun;
+    updateSync({ phase: 'saving' });
+    try {
+        // Each day goes into its session at that gym, or into a new one.
+        // One made by an earlier try keeps its ID: that try may have worked with only its reply lost.
+        const same = (g) => (x) => x.date === g.date && x.location === g.gym;
+        const made = [...sync.added], added = new Set(), climbs = [];
+        for (const group of sync.groups.filter(g => g.on)) {
+            let session = sync.sessions.find(same(group));
+            if (!session) {
+                session = made.find(same(group));
+                if (!session) made.push(session = { sessionId: db.newId('S'), date: group.date, location: group.gym });
+                added.add(session);
+            }
+            climbs.push(...group.climbs.map(c => ({ ...c, sessionId: session.sessionId })));
+        }
+        for (const climb of climbs) {
+            const wrong = validate(CLIMB_FIELDS, climb);
+            if (wrong) throw new Error(`${climb.boulderName}: ${wrong}`);
+        }
+        updateSync({ added: made });
+        await db.addSyncedSessions([...added]);
+        await db.addSyncedClimbs(climbs);
+        for (const change of sync.changes.filter(c => c.on)) await db.applyChange(change);
+        if (token === syncRun) updateSync({ phase: 'done', saved: climbs.length });
+        else showStatus('Board climbs saved');
+    } catch (err) {
+        handleDbError(err);
+        if (token === syncRun) updateSync({ phase: 'review' });
+    }
+}
+
+const syncActions = {
+    back: () => router.go('home'),
+    async connect() {
+        updateSync({ phase: 'connecting', error: null });
+        location.assign(await boardsesh.signInAddress());
+    },
+    async disconnect() {
+        if (!window.confirm('Disconnect Boardsesh? The climbs in your log stay.')) return;
+        await boardsesh.disconnect().catch(() => {});
+        syncRun++;
+        updateSync(newSync());
+    },
+    load: () => loadSync(),
+    toggleGroup: (key) => updateSync({ groups: state.get().sync.groups.map(g => (g.key === key ? { ...g, on: !g.on } : g)) }),
+    openGroup(key) {
+        const { open } = state.get().sync;
+        updateSync({ open: open.includes(key) ? open.filter(k => k !== key) : [...open, key] });
+    },
+    setGym: (key, gym) => updateSync({ groups: withGym(state.get().sync.groups, key, gym) }),
+    setClimb: (externalId, patch) => updateSync({
+        groups: state.get().sync.groups.map(g => ({ ...g, climbs: g.climbs.map(c => (c.externalId === externalId ? { ...c, ...patch } : c)) })),
+    }),
+    toggleChange: (climbId) => updateSync({ changes: state.get().sync.changes.map(c => (c.climbId === climbId ? { ...c, on: !c.on } : c)) }),
+    save: () => saveSync(),
 };
 
 // ---- All Sessions ----
@@ -1407,6 +1542,8 @@ function enterPatch(route, prev) {
             listRequest++;
             return { ...closed, sessionList: newSessionList('all') };
         }
+        case 'sync':
+            return { climbing: null, addClimb: null, training: null, sync: newSync() };
         case 'newTraining':
             return { training: newTrainingDraft(), climbing: null };
         case 'newClimbing':
@@ -1446,6 +1583,9 @@ function loadFor(route) {
             if (!s.sessionList) state.set({ sessionList: newSessionList('all') });
             loadSessionList({ refresh: !!state.get().sessionList.sessions });
             break;
+        case 'sync':
+            if (s.sync?.phase === 'start' && !s.sync.error) loadSync();
+            break;
         case 'newClimbing':
             loadLocations();
             break;
@@ -1474,8 +1614,13 @@ function loadFor(route) {
 let sessionScrollY = 0;
 let listScrollY = 0;
 
+// Coming back from Boardsesh: its answer leaves the address before anything else reads it.
+const boardseshAnswer = boardsesh.takeAnswer();
+if (boardseshAnswer) history.replaceState(null, '', `${location.pathname}${router.href('sync')}`);
+
 router.start((route) => {
     const prev = state.get().route;
+    if (prev.name === 'sync' && route.name !== 'sync') syncRun++;
     if (isClimbForm(route) && prev.name === 'session') sessionScrollY = window.scrollY;
     if (route.name === 'session' && prev.name === 'sessions') listScrollY = window.scrollY;
 
@@ -1499,6 +1644,8 @@ router.start((route) => {
 
 const approvalId = new URLSearchParams(location.search).get('authorization_id');
 if (approvalId) state.set({ approval: { id: approvalId, loading: true, busy: false, error: null } });
+
+if (boardseshAnswer) finishConnecting(boardseshAnswer);
 
 state.subscribe(render);
 state.subscribe(watchClosing);

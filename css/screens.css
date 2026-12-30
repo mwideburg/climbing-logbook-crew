@@ -117,3 +117,19 @@
 .approve__site { font-size: 18px; color: var(--gold); }
 .approve__list { display: flex; flex-direction: column; gap: 8px; }
 .approve__list .section-title:not(:first-child) { margin-top: 12px; }
+
+/* ---- Sync Boards ---- */
+.sync__summary, .sync__intro { font-size: 19px; font-weight: 600; }
+.sync__group { display: flex; flex-direction: column; gap: 10px; }
+.sync__group--off { opacity: 0.6; }
+.sync__check {
+    display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 8px 14px;
+    background: var(--surface); border-left: 10px solid var(--frame-2); border-radius: 0 24px 24px 0;
+    font-size: 17px; font-weight: 600; overflow-wrap: anywhere;
+}
+.sync__check input { width: 22px; height: 22px; flex-shrink: 0; accent-color: var(--orange); }
+.sync__climb { display: flex; align-items: center; gap: 12px; padding: 8px 10px; background: var(--surface); }
+.sync__pick {
+    flex-shrink: 0; width: 96px; min-height: 44px; padding: 0 8px; border: 1px solid var(--border-input); border-radius: 10px;
+    background: var(--page); color: var(--gold); font-size: 16px;
+}

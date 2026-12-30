@@ -6,6 +6,7 @@
 
 import { createClient } from '@supabase/supabase-js';
 import { GRADES } from './logic/grades.js';
+import { BOARDS } from './logic/climb-rules.js';
 import { SESSION_FIELDS, CLIMB_FIELDS, TRAINING_FIELDS, columns, fromRow, toRow } from './fields.js';
 
 // The project's address and public key come from config.js, a plain script that
@@ -300,6 +301,39 @@ export async function isHardestSend({ climbId, grade }) {
     return data.length === 0;
 }
 
+/** Every row of a query, however many there are: the server gives at most 1000 at a time. */
+async function all(what, makeQuery) {
+    const rows = [];
+    for (;;) {
+        const page = await run(what, makeQuery().range(rows.length, rows.length + 999));
+        rows.push(...page);
+        if (page.length < 1000) return rows;
+    }
+}
+
+/**
+ * What Sync Boards compares with: { climbs: the board climbs, each with its session's
+ * date and location, sessions: the climbing sessions, newest first }.
+ */
+export async function getBoardLog() {
+    const what = 'Failed to load your log';
+    const [sessions, climbs] = await Promise.all([
+        all(what, () => sb.from('sessions').select('session_id, date, location').eq('session_type', 'climbing')
+            .order('date', { ascending: false }).order('session_id', { ascending: false })),
+        all(what, () => sb.from('climbs').select('climb_id, session_id, boulder_name, board, board_angle, send_status, attempts, is_repeat, external_id, external_updated_at')
+            .in('board', BOARDS).order('climb_id')),
+    ]);
+    const bySession = new Map(sessions.map(s => [s.session_id, s]));
+    return {
+        sessions: sessions.map(s => ({ sessionId: s.session_id, date: s.date, location: s.location })),
+        climbs: climbs.map(c => ({
+            climbId: c.climb_id, boulderName: c.boulder_name, board: c.board, boardAngle: c.board_angle, sendStatus: c.send_status,
+            attempts: c.attempts, isRepeat: !!c.is_repeat, externalId: c.external_id, externalUpdatedAt: c.external_updated_at,
+            date: bySession.get(c.session_id)?.date, location: bySession.get(c.session_id)?.location,
+        })).filter(c => c.date),   // its session was added between the two queries
+    };
+}
+
 // ---- Writes ----
 // Callers check the object with fields.validate() first, so they can show the
 // message; the database's own constraints are the backstop.
@@ -337,6 +371,37 @@ export async function addClimb(climb) {
         .select(columns(CLIMB_FIELDS))
         .single());
     return rowToClimb(data);
+}
+
+/** Adds the sessions Sync Boards needs: [{ sessionId, date, location }]. */
+export async function addSyncedSessions(sessions) {
+    if (!sessions.length) return;
+    await run('Save failed', sb.from('sessions').upsert(sessions.map(s => ({
+        ...toRow(SESSION_FIELDS, { ...s, sessionType: 'climbing' }), logged_by: 'boardsesh',
+    })), { onConflict: 'session_id' }));
+}
+
+/** Adds climbs from Boardsesh, all or none of each 500. They keep the time they were climbed, so they stay in order. */
+export async function addSyncedClimbs(climbs) {
+    for (let i = 0; i < climbs.length; i += 500) {
+        await run('Save failed', sb.from('climbs').upsert(climbs.slice(i, i + 500).map(c => ({
+            ...toRow(CLIMB_FIELDS, c), logged_by: 'boardsesh', created_at: c.climbedAt,
+            external_id: c.externalId, external_updated_at: c.externalUpdatedAt,
+        })), { onConflict: 'climb_id' }));
+    }
+}
+
+/** Notes which Boardsesh climb each of these is. Nothing the user sees changes. */
+export async function linkClimbs(links) {
+    await Promise.all(links.map(l => run('Couldn’t match a climb', sb.from('climbs')
+        .update({ external_id: l.externalId, external_updated_at: l.externalUpdatedAt }).eq('climb_id', l.climbId))));
+}
+
+/** Takes over a change made in Boardsesh. */
+export async function applyChange({ climbId, next, externalUpdatedAt }) {
+    await run('Couldn’t save the change', sb.from('climbs')
+        .update({ ...toRow(CLIMB_FIELDS, next), external_updated_at: externalUpdatedAt, updated_at: new Date().toISOString() })
+        .eq('climb_id', climbId));
 }
 
 /** Saves changes to a climb (its ID and session never change); returns it as saved. */

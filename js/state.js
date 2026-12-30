@@ -45,6 +45,12 @@ let state = {
     addClimb: null,
     tags: null,                // every gym's color tags (db.getTags); null = not loaded yet
 
+    // Sync Boards. { phase ('start' | 'connecting' | 'loading' | 'review' | 'saving' | 'done'),
+    //   error, found (climbs read so far), groups, changes (each also on), known, leftOut
+    //   (logic/board-sync.js), sessions (climbing sessions: { sessionId, date, location }),
+    //   added (sessions made while saving, kept for trying again), open (keys of the groups whose climbs show), saved }. null = not open.
+    sync: null,
+
     // A connector asking for access: { id, name, redirectUrl, loading, busy, error }. null = none.
     approval: null,
 

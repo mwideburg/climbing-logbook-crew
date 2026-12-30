@@ -2,7 +2,7 @@
 // here they keep the form from ever showing a combination that can't be saved.
 // Plain functions, no page access (architecture rule 2).
 
-export const BOARDS = ['Kilter', 'Tension', 'MoonBoard'];
+export const BOARDS = ['Kilter', 'Tension', 'Decoy', 'So iLL', 'MoonBoard'];
 export const EFFORTS = ['Easy', 'Moderate', 'Hard', 'Limit'];
 export const HOLD_TYPES = ['crimp', 'sloper', 'pinch', 'jug', 'pocket', 'edge', 'sidepull', 'undercling', 'gaston', 'volume'];
 export const MAX_ANGLE = 70;
