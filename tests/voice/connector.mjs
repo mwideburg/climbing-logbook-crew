@@ -10,7 +10,7 @@ http.createServer((q,s)=>{let t='';q.on('data',d=>t+=d);q.on('end',async()=>{ if
   const name=q.url.match(/rpc\/(\w+)/)?.[1]; const claims=JSON.parse(Buffer.from((q.headers.authorization||'').split('.')[1]||'e30','base64url')); const a=JSON.parse(t||'{}'); const k=Object.keys(a);
   s.setHeader('content-type','application/json'); try{const r=await as(db,claims,`select ${name}(${k.map((x,i)=>`${x} => $${i+1}${x==='p_date'?'::text::date':/climb$|changes/.test(x)&&typeof a[x]==='object'?'::jsonb':''}`)}) r`,k.map(x=>a[x]!==null&&typeof a[x]==='object'?JSON.stringify(a[x]):a[x])); s.end(JSON.stringify(r[0].r))}catch(e){s.statusCode=400;s.end(JSON.stringify({message:e.message,code:e.code}))}})}).listen(7001);
 const fn = new URL('../../supabase/functions/logbook/index.ts', import.meta.url).pathname;
-const p=spawn('npx',['deno','serve','-A','--no-config','--port','7002',fn],{env:{...process.env,SUPABASE_URL:'http://127.0.0.1:7001',SUPABASE_PUBLISHABLE_KEYS:'{"default":"sb_publishable_x"}',SUPABASE_JWKS:JSON.stringify({keys:[jwk]}),SUPABASE_FUNCTION_SLUG:'logbook',NO_PROXY:'127.0.0.1',no_proxy:'127.0.0.1'}}); let log=''; p.stderr.on('data',d=>log+=d);p.stdout.on('data',d=>log+=d);
+const p=spawn('npx',['deno','serve','-A','--no-config','--port','7002',fn],{detached:true,env:{...process.env,SUPABASE_URL:'http://127.0.0.1:7001',SUPABASE_PUBLISHABLE_KEYS:'{"default":"sb_publishable_x"}',SUPABASE_JWKS:JSON.stringify({keys:[jwk]}),SUPABASE_FUNCTION_SLUG:'logbook',NO_PROXY:'127.0.0.1',no_proxy:'127.0.0.1'}}); let log=''; p.stderr.on('data',d=>log+=d);p.stdout.on('data',d=>log+=d);
 const U='http://127.0.0.1:7002/logbook'; for(let i=0;i<90;i++){try{await fetch(U);break}catch{await new Promise(r=>setTimeout(r,1000))}}
 let ok=0,bad=0;const check=(n,c,d)=>{c?ok++:(bad++,console.log('FAIL',n,JSON.stringify(d)))};
 let r=await fetch(U,{method:'POST',body:'{}'}); check('401',r.status===401&&/resource_metadata/.test(r.headers.get('www-authenticate')),[r.status,r.headers.get('www-authenticate')]);
@@ -31,4 +31,4 @@ r=await call('log_climb',{date:today,location:'Gym 1',tag_color:'orange',result:
 r=await call('log_climb',{date:today,location:'Gym 1',grade:'V20',result:'Flash',said:'x'}); check('V20',r.err,r);
 r=await call('log_climb',{date:today,location:'Gym 1',grade:'V2',result:'Flash',said:'x',sql:'drop'}); check('extra field',r.err&&/sql/.test(r.text),r);
 r=await call('delete_climb',{climb_id:cid}); check('no delete tool',r.err,r);
-console.log('DONE',ok,'passed',bad,'failed'); if(bad)console.log(log.slice(-1500)); p.kill('SIGKILL'); process.exit();
+console.log('DONE',ok,'passed',bad,'failed'); if(bad)console.log(log.slice(-1500)); process.kill(-p.pid, 'SIGKILL'); process.exit();
