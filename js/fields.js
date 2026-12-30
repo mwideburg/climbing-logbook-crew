@@ -14,7 +14,7 @@
 // Columns not listed here (updated_at) are never read or written.
 
 import { isGrade } from './logic/grades.js';
-import { MAX_REPS, MAX_WEIGHT } from './logic/steppers.js';
+import { MAX_REPS, MAX_WEIGHT, MIN_EDGE, MAX_EDGE, MAX_HANG, isHangExercise } from './logic/steppers.js';
 
 export const SEND_STATUSES = ['Flash', 'Send', 'Attempt', 'Gave Up'];
 
@@ -29,6 +29,8 @@ export const SESSION_FIELDS = [
     { prop: 'rating',      col: 'rating',
       valid: v => Number.isInteger(v) && v >= 1 && v <= 10, invalidMsg: 'Rating must be 1–10' },
     { prop: 'notes',       col: 'notes' },
+    { prop: 'hangStartedAt', col: 'hangboard_started_at' },   // the hangboard clock (logic/session-clock.js)
+    { prop: 'hangTotal',   col: 'hangboard_seconds' },
     { prop: 'createdAt',   col: 'created_at',   writable: false },
 ];
 
@@ -51,7 +53,8 @@ export const CLIMB_FIELDS = [
 ];
 
 // One row per logged set, so `sets` is always 1. The app asks for reps and
-// weight on every set it saves (weight 0 = bodyweight).
+// weight on every set it saves (weight 0 = bodyweight). Hangboard sets have no
+// reps, and a negative weight is weight taken off.
 export const TRAINING_FIELDS = [
     { prop: 'trainingId',  col: 'training_id',  required: true, requiredMsg: 'The set has no ID' },
     { prop: 'sessionId',   col: 'session_id',   required: true, requiredMsg: 'The set has no session' },
@@ -59,10 +62,18 @@ export const TRAINING_FIELDS = [
       valid: v => /^\d{4}-\d{2}-\d{2}$/.test(v), invalidMsg: 'Choose a valid date' },
     { prop: 'exercise',    col: 'exercise',     required: true, requiredMsg: 'Choose an exercise' },
     { prop: 'sets',        col: 'sets' },
-    { prop: 'reps',        col: 'reps',         required: true, requiredMsg: 'Enter the reps',
+    { prop: 'reps',        col: 'reps',         required: s => !isHangExercise(s.exercise), requiredMsg: 'Enter the reps',
       valid: v => Number.isInteger(v) && v >= 1 && v <= MAX_REPS, invalidMsg: `Reps must be 1–${MAX_REPS}` },
     { prop: 'weight',      col: 'weight',       required: true, requiredMsg: 'Enter the weight (0 for bodyweight)',
-      valid: v => Number.isFinite(v) && v >= 0 && v <= MAX_WEIGHT, invalidMsg: 'Enter a weight like 120 or 32.5' },
+      valid: (v, s) => Number.isFinite(v) && v >= (isHangExercise(s.exercise) ? -MAX_WEIGHT : 0) && v <= MAX_WEIGHT, invalidMsg: 'Enter a weight like 120 or 32.5' },
+    { prop: 'edgeMm',      col: 'edge_mm',
+      valid: v => Number.isInteger(v) && v >= MIN_EDGE && v <= MAX_EDGE, invalidMsg: `Edge must be ${MIN_EDGE}–${MAX_EDGE} mm` },
+    { prop: 'hangSeconds', col: 'hang_seconds',
+      valid: v => Number.isInteger(v) && v >= 0 && v <= MAX_HANG, invalidMsg: `Hang time must be 0–${MAX_HANG} seconds` },
+    { prop: 'completed',   col: 'completed' },
+    { prop: 'heldSeconds', col: 'held_seconds',
+      valid: v => Number.isInteger(v) && v >= 0 && v <= MAX_HANG, invalidMsg: `Seconds held must be 0–${MAX_HANG}` },
+    { prop: 'restSeconds', col: 'rest_seconds' },   // before this rep
     { prop: 'performanceHighlight', col: 'performance_highlight' },
     { prop: 'notes',       col: 'notes' },
     { prop: 'createdAt',   col: 'created_at',   writable: false },
@@ -79,7 +90,7 @@ export function validate(fields, obj) {
             if (required) return f.requiredMsg;
             continue;
         }
-        if (f.valid && !f.valid(value)) return f.invalidMsg;
+        if (f.valid && !f.valid(value, obj)) return f.invalidMsg;
     }
     return null;
 }

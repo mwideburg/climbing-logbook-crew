@@ -50,6 +50,8 @@ create table public.sessions (
   location      text references public.locations(name) on update cascade,
   rating        smallint check (rating between 1 and 10),
   notes         text,
+  hangboard_started_at  timestamptz,           -- the first Start Hang; training only
+  hangboard_seconds     int check (hangboard_seconds >= 0),  -- from there to Save Session
   created_at    timestamptz not null default now(),
   updated_at    timestamptz,
   constraint location_matches_type check (
@@ -80,6 +82,11 @@ create table public.training (
   sets                   smallint,                 -- the app always writes 1
   reps                   smallint,
   weight                 numeric,                  -- pounds; 0 = bodyweight
+  edge_mm                smallint check (edge_mm between 1 and 30),      -- hangboard only
+  hang_seconds           smallint check (hang_seconds between 0 and 30), -- hangboard only
+  completed              boolean,                  -- hangboard only: held the full time
+  held_seconds           smallint check (held_seconds between 0 and 30), -- hangboard only
+  rest_seconds           int check (rest_seconds >= 0),  -- hangboard only: rest before this rep
   performance_highlight  boolean default false,
   notes                  text,
   created_at             timestamptz not null default now(),

@@ -49,9 +49,15 @@ let state = {
     //   added but not logged), setIds { [exercise]: the ID of a set that
     //   hasn't been confirmed as logged, for trying again }, open (the
     //   exercise whose card is open), entry { reps, weight (text) } for the
-    //   next set, entryTouched (the user changed it),
+    //   next set (hangboard: also edgeMm, hangSeconds), entryTouched (the user
+    //   changed it), timer { phase ('ready' | 'hang' | 'ask'), endsAt (ms) | null,
+    //   goal (seconds), held (seconds) | null, startedAt, endedAt (of the hang, ms),
+    //   before (what Cancel puts back) } | null (the hang timer), hangStartedAt (ms),
+    //   hangTotal (seconds, once saved), restFrom (ms, when the last rep ended):
+    //   the hangboard clock, each null when there's none,
     //   last { [exercise]: { reps, weight, date } | null | 'loading' },
-    //   editing { key (this edit's own), trainingId, reps, weight, saving } | null,
+    //   editing { key (this edit's own), trainingId, reps, weight, saving,
+    //   and for hangboard edgeMm, hangSeconds, completed, heldSeconds } | null,
     //   confirmingDelete (a set's ID) | null, deleting, loading, loadError,
     //   notFound, dirty, saving, logging, leaving }. null = none open.
     training: null,

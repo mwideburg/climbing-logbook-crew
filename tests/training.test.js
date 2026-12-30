@@ -3,6 +3,7 @@
 import { check, eq, sleep, until, $, $$, byText, finish } from './helpers.js';
 
 const db = window.__db;
+db.exercises.push({ name: 'Hangboard', active: true });
 
 let asked = 0, answer = true;
 window.confirm = () => { asked++; return answer; };
@@ -100,6 +101,97 @@ async function deleteFirstSet() {
     clear();
     $('.sheet .btn--danger').click();
     await until(() => /Set deleted/.test(lastStatus()));
+}
+
+// Hangboard sets also record edge size and hang time.
+async function hangboard() {
+    const step = (label, box = '.training__entry') => $(`${box} [aria-label="${label}"]`).click();
+    await newTraining('Hangboard');
+    step('More edge'); step('Fewer hang time'); step('Fewer hang time');
+    check('hangboard: no reps', !$('.training__entry').textContent.includes('Reps'));
+    for (let i = 0; i < 5; i++) step('1 lb less');
+    eq('hangboard clock: 0:00 until the first Start Hang', $('.clock').textContent, 'Session0:00');
+    byText('button', 'Log Rep').click();
+    byText('.hang__result button', 'Completed').click();
+    await until(() => /rep 1 logged/.test(lastStatus()));
+    const id = location.hash.split('/').pop();
+    eq('hangboard: weight, edge and hang time are saved', setsOf(id).map(t => [t.reps, t.weight, t.edge_mm, t.hang_seconds]), [[null, -5, 21, 8]]);
+    check('hangboard: the set row shows them', $('.training__set').textContent.includes('-5 lb21 mm · 8 s'));
+    $('.set-row').click();
+    step('More edge', '.set-edit');
+    await done();
+    eq('hangboard: an edit saves them', setsOf(id).map(t => [t.edge_mm, t.hang_seconds]), [[22, 8]]);
+
+    // Timed: 10 seconds to get ready, then the hang; stopping it asks how it went.
+    const count = () => Number($('#hang-count')?.textContent);
+    byText('button', 'Start Hang').click();
+    eq('hang timer: starts with 10 seconds to get ready', [$('.hang__phase').textContent, count()], ['Get ready', 10]);
+    byText('.hang button', 'Cancel').click();
+    check('hang timer: Cancel logs nothing', !$('.hang') && setsOf(id).length === 1);
+    eq('hangboard clock: Cancel puts it back', $('.clock').textContent, 'Session0:00');
+    byText('button', 'Start Hang').click();
+    await until(() => $('.hang--on'), 12000);
+    eq('hang timer: then counts the hang down', count(), 8);
+    await until(() => count() === 5, 5000);
+    byText('.hang button', 'Stop').click();
+    window.__failNext = 'offline';
+    clear();
+    byText('.hang__result button', 'Failed').click();
+    await until(() => /offline/.test(lastStatus()));
+    check('hang timer: a rep that didn’t save can be tried again', byText('.hang__result button', 'Failed') && setsOf(id).length === 1);
+    clear();
+    byText('.hang__result button', 'Failed').click();
+    await until(() => /rep 2 logged/.test(lastStatus()));
+    const held = setsOf(id).at(-1);
+    eq('hang timer: a failed rep keeps the seconds held', [held.completed, held.held_seconds, held.hang_seconds], [false, 3, 8]);
+    check('hang timer: the row says so', $$('.training__set')[1].textContent.includes('3/8 s') && $$('.training__set')[1].textContent.endsWith('Failed'), $$('.training__set')[1].textContent);
+
+    const time = (el) => el.textContent.split(':').reduce((sum, n) => sum * 60 + Number(n), 0);
+    check('hangboard clock: rest is large after a rep', $('.clock--rest') && time($('#clock-rest')) <= 2, $('.clock').textContent);
+    const total = time($('#clock-total'));
+    check('hangboard clock: counts from Start Hang', total >= 13 && total <= 16, String(total));
+    const later = () => time($('#clock-total')) >= total + 3 && time($('#clock-rest')) >= 3;
+    check('hangboard clock: keeps counting', await until(later, 5000), $('.clock').textContent);
+    check('hangboard clock: its start is saved, its total not yet', row(id).hangboard_started_at && row(id).hangboard_seconds === null);
+
+    byText('button', 'Start Hang').click();
+    await until(() => byText('.hang__result button', 'Completed'), 25000);
+    check('hangboard clock: rest starts when the hang ends', time($('#clock-rest')) <= 1, $('.clock').textContent);
+    byText('.hang__result button', 'Completed').click();
+    await until(() => /rep 3 logged/.test(lastStatus()));
+    eq('hang timer: a full hang is completed', [setsOf(id).at(-1).completed, setsOf(id).at(-1).held_seconds], [true, 8]);
+    const rest = setsOf(id).at(-1).rest_seconds;
+    check('hangboard clock: the rest before a rep is saved', rest >= 13 && rest <= 16, String(rest));
+    check('hangboard clock: and shown', $$('.training__set')[2].textContent.includes(`Rest 0:${rest}`), $$('.training__set')[2].textContent);
+
+    // Leaving during a hang stops the timer.
+    byText('button', 'Start Hang').click();
+    await home();
+    await open(id);
+    check('hang timer: gone after leaving', !$('.hang') && setsOf(id).length === 3);
+
+    check('hangboard clock: still counting after reopening', $('.clock--rest') && time($('#clock-total')) >= 30, $('.clock')?.textContent);
+    await addExercise('Squat');
+    check('hangboard clock: hidden with another exercise open', !$('.clock'));
+    await save();
+    check('hangboard clock: Save Session stores the total', row(id).hangboard_seconds >= 30, String(row(id).hangboard_seconds));
+    await home();
+    check('hangboard clock: the lists show it', $$('.session-row__name').some(el => /^Training · (<1|1) min$/.test(el.textContent)));
+    const was = row(id).hangboard_seconds;
+    await open(id);
+    check('hangboard clock: over once saved', !$('.clock'));
+    await save();
+    eq('hangboard clock: saving again keeps the total', row(id).hangboard_seconds, was);
+
+    // Never ended: it stops at the last rep instead of running for days.
+    const day = 24 * 60 * 60 * 1000, start = Date.now() - 2 * day;
+    Object.assign(row(id), { hangboard_seconds: null, hangboard_started_at: new Date(start).toISOString() });
+    setsOf(id).forEach((s, i) => { s.created_at = new Date(start + (i + 1) * 60000).toISOString(); });
+    await home();
+    await open(id);
+    check('hangboard clock: one left running for days is over', !$('.clock'));
+    await save();
+    eq('hangboard clock: and ends at its last rep', row(id).hangboard_seconds, 180);
 }
 
 // #56: sets left on the old date by a failed move are moved by the next save.
@@ -261,4 +353,5 @@ finish(async () => {
     await minusAfterTyping();
     await deleteOnlySet();
     await keepNextSet();
+    await hangboard();
 });

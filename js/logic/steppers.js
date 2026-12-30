@@ -11,6 +11,40 @@ import { formatShortDate } from './format.js';
 
 export const MAX_REPS = 999;
 export const MAX_WEIGHT = 2000;
+export const MIN_EDGE = 1;      // mm
+export const MAX_EDGE = 30;
+export const MAX_HANG = 30;     // seconds
+export const DEFAULT_EDGE = 20;
+export const DEFAULT_HANG = 10;
+export const READY_SECONDS = 10;   // the count before a timed hang
+
+/**
+ * Exercises with "hangboard" in the name record weight added (or taken off, as a
+ * negative number), edge size and hang time, and no reps.
+ */
+export const isHangExercise = (name) => /hangboard/i.test(name || '');
+
+/** An edge or hang time after a +/- tap, kept within min..max. From blank, starts at `start`. */
+export function stepWithin(value, delta, min, max, start) {
+    if (value === null || value === undefined) return start;
+    return Math.min(max, Math.max(min, value + delta));
+}
+
+/** '20 mm · 10 s', or '20 mm · 7/10 s' for a failed hang. '–' for a value that wasn't recorded. */
+export function hangText(set) {
+    const held = set.completed === false ? `${set.heldSeconds ?? '–'}/` : '';
+    return `${set.edgeMm ?? '–'} mm · ${held}${set.hangSeconds ?? '–'} s`;
+}
+
+/** Whole seconds left on a timer, counting 3, 2, 1 and then 0 when it's over. */
+export const secondsLeft = (endsAt, now) => Math.max(0, Math.ceil((endsAt - now) / 1000));
+
+/** Whole seconds held when a hang of `goal` seconds that ends at `endsAt` is stopped now. */
+export const secondsHeld = (endsAt, goal, now) =>
+    Math.min(goal, Math.max(0, Math.floor(goal - (endsAt - now) / 1000)));
+
+/** What a logged set of this exercise is called: each hang is a rep. */
+export const setNoun = (exercise) => (isHangExercise(exercise) ? 'rep' : 'set');
 
 /**
  * The entry a new set of `exercise` starts with.
@@ -21,8 +55,11 @@ export const MAX_WEIGHT = 2000;
 export function startingEntry(exercise, sessionSets, last) {
     const mine = sessionSets.filter(s => s.exercise === exercise);
     const from = mine.length ? mine[mine.length - 1] : last;
-    if (!from) return { reps: null, weight: '' };
-    return { reps: from.reps ?? null, weight: formatWeight(from.weight) };
+    const hang = isHangExercise(exercise)
+        ? { edgeMm: from?.edgeMm ?? DEFAULT_EDGE, hangSeconds: from?.hangSeconds ?? DEFAULT_HANG }
+        : {};
+    if (!from) return { reps: null, weight: isHangExercise(exercise) ? '0' : '', ...hang };
+    return { reps: from.reps ?? null, weight: formatWeight(from.weight), ...hang };
 }
 
 /** Reps after a +/- tap. From blank, + starts at 1. */
@@ -36,19 +73,19 @@ export function stepReps(reps, delta) {
  * weight (letters, negative, more than 2 decimals, over MAX_WEIGHT).
  * A comma counts as the decimal point.
  */
-export function parseWeight(text) {
+export function parseWeight(text, signed = false) {
     const t = String(text ?? '').trim().replace(',', '.');
     if (!t) return null;
-    if (!/^\d+(\.\d{1,2})?$|^\.\d{1,2}$/.test(t)) return NaN;
+    if (!(signed ? /^-?(\d+(\.\d{1,2})?|\.\d{1,2})$/ : /^(\d+(\.\d{1,2})?|\.\d{1,2})$/).test(t)) return NaN;
     const n = Number(t);
-    return n <= MAX_WEIGHT ? n : NaN;
+    return Math.abs(n) <= MAX_WEIGHT ? n : NaN;
 }
 
-/** Weight text after a +/- tap: 1 lb steps, never below 0. Blank (or unreadable) starts at 0. */
-export function stepWeight(text, delta) {
-    const n = parseWeight(text);
+/** Weight text after a +/- tap: 1 lb steps, never below 0 unless `signed`. Blank (or unreadable) starts at 0. */
+export function stepWeight(text, delta, signed = false) {
+    const n = parseWeight(text, signed);
     const base = Number.isFinite(n) ? n : 0;
-    const next = Math.min(MAX_WEIGHT, Math.max(0, Math.round((base + delta) * 100) / 100));
+    const next = Math.min(MAX_WEIGHT, Math.max(signed ? -MAX_WEIGHT : 0, Math.round((base + delta) * 100) / 100));
     return formatWeight(next);
 }
 
@@ -71,6 +108,11 @@ export function weightText(weight) {
     return w === '' ? '– lb' : `${w} lb`;
 }
 
+/** Hangboard weight: '+10 lb' added, '-10 lb' taken off, '0 lb' bodyweight. */
+export function addedWeightText(weight) {
+    return Number(weight) > 0 ? `+${weightText(weight)}` : weightText(weight);
+}
+
 const short = (v) => (v === null || v === undefined || v === '' ? '–' : formatWeight(v) || String(v));
 
 /**
@@ -78,25 +120,28 @@ const short = (v) => (v === null || v === undefined || v === '' ? '–' : format
  * otherwise '3 sets @ 110–125 lb', '3 × 10 @ 110–125 lb' or '3 sets @ 55 lb'.
  * 'No sets yet' for an exercise added but not logged.
  */
-export function exerciseSummary(sets) {
+export function exerciseSummary(sets, hang = false) {
     if (!sets.length) return 'No sets yet';
     const reps = sets.map(s => s.reps ?? null);
     const weights = sets.map(s => (s.weight === null || s.weight === undefined ? null : Number(s.weight)));
     const sameReps = reps.every(r => r === reps[0]);
-    const count = sets.length === 1 ? '1 set' : `${sets.length} sets`;
+    const noun = hang ? 'rep' : 'set';
+    const count = sets.length === 1 ? `1 ${noun}` : `${sets.length} ${noun}s`;
     const repsPart = sameReps && reps[0] !== null ? `${sets.length} × ${reps[0]}` : count;
     const known = weights.filter(w => w !== null);
     let weightPart = '';
     if (known.length) {
         const min = Math.min(...known), max = Math.max(...known);
-        weightPart = min === max ? ` @ ${short(min)} lb` : ` @ ${short(min)}–${short(max)} lb`;
+        const signed = (v) => (hang && v > 0 ? `+${short(v)}` : short(v));
+        weightPart = min === max ? ` @ ${signed(min)} lb` : ` @ ${signed(min)}${hang ? ' to ' : '–'}${signed(max)} lb`;
     }
     return repsPart + weightPart;
 }
 
 /** 'Last: 10 @ 125 lb · Dec 16', or null when there is no earlier set. */
-export function lastLine(last, todayIso) {
+export function lastLine(last, todayIso, hang = false) {
     if (!last) return null;
+    if (hang) return `Last: ${addedWeightText(last.weight)} · ${hangText(last)} · ${formatShortDate(last.date, todayIso)}`;
     return `Last: ${short(last.reps)} @ ${short(last.weight)} lb · ${formatShortDate(last.date, todayIso)}`;
 }
 

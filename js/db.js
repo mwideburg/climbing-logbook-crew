@@ -181,7 +181,7 @@ export async function getLocations() {
 /** The most recent sessions of both types, newest first. */
 export async function getRecentSessions(limit = 5) {
     const data = await run('Failed to load sessions', sb.from('sessions')
-        .select('session_id, session_type, date, location, created_at')
+        .select('session_id, session_type, date, location, hangboard_seconds, created_at')
         .order('date', { ascending: false })
         .order('created_at', { ascending: false })
         .limit(limit));
@@ -196,7 +196,7 @@ export async function getRecentSessions(limit = 5) {
  */
 export async function getSessions({ type = 'all', offset = 0, limit = 50 } = {}) {
     let query = sb.from('sessions')
-        .select('session_id, session_type, date, location, created_at');
+        .select('session_id, session_type, date, location, hangboard_seconds, created_at');
     if (type !== 'all') query = query.eq('session_type', type);
     const data = await run('Failed to load sessions', query
         .order('date', { ascending: false })
@@ -245,13 +245,15 @@ export async function getExercises() {
  */
 export async function getLastSet(exercise, beforeDate) {
     const data = await run('Failed to load the last set', sb.from('training')
-        .select('reps, weight, date')
+        .select('reps, weight, edge_mm, hang_seconds, completed, held_seconds, date')
         .eq('exercise', exercise)
         .lt('date', beforeDate)
         .order('date', { ascending: false })
         .order('created_at', { ascending: false })
         .limit(1));
-    return data.length ? { reps: data[0].reps, weight: data[0].weight, date: data[0].date } : null;
+    if (!data.length) return null;
+    const { reps, weight, edgeMm, hangSeconds, completed, heldSeconds, date } = rowToSet(data[0]);
+    return { reps, weight, edgeMm, hangSeconds, completed, heldSeconds, date };
 }
 
 /** One climb, or null if it doesn't exist. */
@@ -342,10 +344,10 @@ export async function addSet(set) {
     return rowToSet(data);
 }
 
-/** Saves a set's reps and weight; returns it as saved. Other columns keep what's stored. */
-export async function updateSet({ trainingId, reps, weight }) {
+/** Saves a set's reps and weight (and edge and hang time, when given); returns it as saved. Other columns keep what's stored. */
+export async function updateSet({ trainingId, ...values }) {
     const data = await run('Couldn’t save the set', sb.from('training')
-        .update({ ...toRow(TRAINING_FIELDS, { reps, weight }), updated_at: new Date().toISOString() })
+        .update({ ...toRow(TRAINING_FIELDS, values), updated_at: new Date().toISOString() })
         .eq('training_id', trainingId)
         .select(columns(TRAINING_FIELDS))
         .single());

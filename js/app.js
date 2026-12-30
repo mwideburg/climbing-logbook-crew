@@ -8,10 +8,17 @@ import * as router from './router.js';
 import { SESSION_FIELDS, CLIMB_FIELDS, TRAINING_FIELDS, validate } from './fields.js';
 import { localToday, climbName } from './logic/format.js';
 import { notesForEditing, notesForSaving } from './logic/notes.js';
-import { startingEntry, stepReps, stepWeight, parseWeight, formatWeight } from './logic/steppers.js';
+import {
+    startingEntry, stepReps, stepWeight, parseWeight, formatWeight,
+    isHangExercise, stepWithin, MIN_EDGE, MAX_EDGE, MAX_HANG, DEFAULT_EDGE, DEFAULT_HANG,
+    READY_SECONDS, secondsLeft, secondsHeld, setNoun,
+} from './logic/steppers.js';
 import { appendPage } from './logic/months.js';
 import { typingIn } from './dom.js';
 import { showStatus } from './components/status.js';
+import { showSeconds } from './components/hang-timer.js';
+import { showClock } from './components/session-clock.js';
+import { clockRunning, startClock, clockTotal, lastRepAt, seconds } from './logic/session-clock.js';
 import * as loginScreen from './screens/login.js';
 import * as connectScreen from './screens/connect.js';
 import * as setupScreen from './screens/setup.js';
@@ -85,13 +92,41 @@ function renderClimbing(s) {
     }, climbingActions);
 }
 
+/** The hangboard clock's times in seconds, or null when it isn't running or another exercise is open. */
+function clockTimes(t, now) {
+    if (!t || !isHangExercise(t.open)) return null;
+    // A session started now shows 0:00 until its first Start Hang.
+    if (t.startedHere && t.hangStartedAt === null) return { total: 0, rest: null };
+    if (!clockRunning(t, now)) return null;
+    // While asking how a hang went, the rest after it has already begun.
+    const restFrom = t.timer?.phase === 'ask' ? t.timer.endedAt : t.restFrom;
+    return { total: seconds(t.hangStartedAt, now), rest: restFrom === null ? null : seconds(restFrom, now) };
+}
+
+let clockTick = null;
+
+/** Keeps the clock on screen counting, until there's none. */
+function runClock() {
+    clockTick ??= setInterval(() => {
+        const times = clockTimes(state.get().training, Date.now());
+        if (times && showClock(times)) return;
+        clearInterval(clockTick);
+        clockTick = null;
+    }, 250);
+}
+
 function renderTraining(s) {
+    const now = Date.now();
+    const clock = s.training.loading ? null : clockTimes(s.training, now);
     trainingScreen.render(root, {
         today: localToday(),
+        now,
+        clock,
         session: s.training,
         exercises: s.exercises,
         exercisesError: s.exercisesError,
     }, trainingActions);
+    if (clock) runClock();
 }
 
 // ---- Sign-in ----
@@ -543,6 +578,8 @@ function newTrainingDraft() {
         open: null,
         entry: { reps: null, weight: '' },
         entryTouched: false,
+        timer: null,
+        hangStartedAt: null, hangTotal: null, restFrom: null,
         last: {},
         editing: null,
         confirmingDelete: null,
@@ -567,6 +604,9 @@ function trainingFromSession(session) {
         rating: session.rating,
         notes: session.notes || '',
         sets: session.sets,
+        hangStartedAt: session.hangStartedAt === null ? null : Date.parse(session.hangStartedAt),
+        hangTotal: session.hangTotal,
+        restFrom: lastRepAt(session.sets),
     };
 }
 
@@ -622,8 +662,11 @@ async function loadLast(name) {
     }
 }
 
-/** Saves the session on screen (insert when new, update otherwise). Returns it as saved, or null on failure. */
-async function saveTraining() {
+/**
+ * Saves the session on screen (insert when new, update otherwise). Returns it as saved, or null on failure.
+ * finish: Save Session was tapped, which ends the hangboard clock.
+ */
+async function saveTraining({ finish = false } = {}) {
     const t = state.get().training;
     if (!t || t.saving) return null;
     const session = {
@@ -633,6 +676,8 @@ async function saveTraining() {
         location: null,
         rating: t.rating,
         notes: t.notes.trim() || null,
+        hangStartedAt: t.hangStartedAt === null ? null : new Date(t.hangStartedAt).toISOString(),
+        hangTotal: finish ? clockTotal(t, Date.now()) : t.hangTotal,
     };
     const problem = validate(SESSION_FIELDS, session);
     if (problem) {
@@ -652,7 +697,7 @@ async function saveTraining() {
             if (now) patchDraft(t.key, { sets: now.sets.map(x => ({ ...x, date: saved.date })) }, { quiet: true });
         }
         patchDraft(t.key, {
-            isNew: false, savedDate: saved.date,
+            isNew: false, savedDate: saved.date, hangTotal: saved.hangTotal,
             dirty: changedSince(t), saving: false,
         });
         return saved;
@@ -661,6 +706,12 @@ async function saveTraining() {
         handleDbError(err);
         return null;
     }
+}
+
+/** The exercise of the next set ('entry') or of the set being edited ('edit'). */
+function targetExercise(target) {
+    const t = state.get().training;
+    return target === 'entry' ? t.open : t.sets.find(x => x.trainingId === t.editing?.trainingId)?.exercise;
 }
 
 /** Steps or types the next set's values ('entry') or the edited set's ('edit'). */
@@ -674,7 +725,9 @@ function editChanged(t) {
     const e = t.editing;
     if (!e) return false;
     const set = t.sets.find(x => x.trainingId === e.trainingId);
-    return !!set && (e.reps !== (set.reps ?? null) || e.weight.trim() !== formatWeight(set.weight));
+    return !!set && (e.reps !== (set.reps ?? null) || e.weight.trim() !== formatWeight(set.weight)
+        || (isHangExercise(set.exercise)
+            && ['edgeMm', 'hangSeconds', 'completed', 'heldSeconds'].some(p => e[p] !== (set[p] ?? null))));
 }
 
 /** False if the set being edited was changed and the user chose to keep editing it. */
@@ -682,14 +735,63 @@ function mayCloseEdit(t) {
     return !editChanged(t) || confirm('Discard your changes to this set?');
 }
 
-function setValues(src) {
-    return { reps: src.reps, weight: parseWeight(src.weight) };
+function setValues(src, exercise) {
+    const hang = 'edgeMm' in src ? { edgeMm: src.edgeMm, hangSeconds: src.hangSeconds } : {};
+    if ('completed' in src) {
+        hang.completed = src.completed;
+        // A completed hang was held for the whole time; a failed one for no more than that.
+        hang.heldSeconds = src.completed ? src.hangSeconds
+            : src.heldSeconds === null ? null : Math.min(src.heldSeconds, src.hangSeconds ?? MAX_HANG);
+    }
+    const isHang = isHangExercise(exercise);
+    return { exercise, reps: isHang ? null : src.reps, weight: parseWeight(src.weight, isHang), ...hang };
 }
+
+const withoutExercise = ({ exercise, ...rest }) => rest;
 
 /** The first problem with a set's reps and weight, or null. */
 function setProblem(values) {
     if (Number.isNaN(values.weight)) return 'Enter a weight like 120 or 32.5';
     return validate(TRAINING_FIELDS.filter(f => f.prop === 'reps' || f.prop === 'weight'), values);
+}
+
+/** True when the next set's values can be logged; otherwise says what's wrong. */
+function entryReady(t) {
+    const problem = setProblem(setValues(t.entry, t.open));
+    if (problem) showStatus(problem, 'error');
+    return !problem;
+}
+
+function askHeld(held) {
+    const { timer } = state.get().training;
+    const endedAt = Math.min(Date.now(), timer.endsAt);
+    updateTraining({ timer: { ...timer, phase: 'ask', endsAt: null, held, endedAt } });
+}
+
+/** Counts the timer down until it's over, cancelled or its session is left. */
+function runTimer(key) {
+    let screenLock = null, over = false;
+    // Keeps the phone from going dark mid-hang, on browsers that can.
+    navigator.wakeLock?.request('screen').then(lock => {
+        if (over) lock.release();
+        else screenLock = lock;
+    }).catch(() => {});
+    const tick = setInterval(() => {
+        const timer = onSession(key) ? openDraft(key).timer : null;
+        const now = Date.now();
+        if (timer?.phase === 'ready' && now >= timer.endsAt) {
+            updateTraining({ timer: { ...timer, phase: 'hang', startedAt: timer.endsAt, endsAt: timer.endsAt + timer.goal * 1000 } });
+        } else if (timer?.phase === 'hang' && now >= timer.endsAt) {
+            askHeld(timer.goal);
+        } else if (timer && timer.phase !== 'ask') {
+            showSeconds(secondsLeft(timer.endsAt, now));
+        } else {
+            over = true;
+            clearInterval(tick);
+            screenLock?.release();
+            if (!onSession(key)) patchDraft(key, { timer: null }, { quiet: true });
+        }
+    }, 100);
 }
 
 const trainingActions = {
@@ -734,14 +836,72 @@ const trainingActions = {
     },
 
     stepReps: (target, delta) => updateTraining(patchValues(target, v => ({ reps: stepReps(v.reps, delta) }))),
-    stepWeight: (target, delta) => updateTraining(patchValues(target, v => ({ weight: stepWeight(v.weight, delta) }))),
+    stepWeight: (target, delta) => updateTraining(patchValues(target,
+        v => ({ weight: stepWeight(v.weight, delta, isHangExercise(targetExercise(target))) }))),
+    stepEdge: (target, delta) => updateTraining(patchValues(target,
+        v => ({ edgeMm: stepWithin(v.edgeMm, delta, MIN_EDGE, MAX_EDGE, DEFAULT_EDGE) }))),
+    stepHang: (target, delta) => updateTraining(patchValues(target,
+        v => ({ hangSeconds: stepWithin(v.hangSeconds, delta, 0, MAX_HANG, DEFAULT_HANG) }))),
     typeWeight: (target, text) => updateTraining(patchValues(target, () => ({ weight: text })), { quiet: true }),
 
-    async logSet() {
+    // The hang timer: get ready, hang, then "How did it go?", which logs the rep.
+    startHang() {
+        const t = state.get().training;
+        if (t.logging || t.saving || !entryReady(t)) return;
+        if (!t.entry.hangSeconds) return showStatus('Set a hang time first', 'error');
+        const now = Date.now();
+        const clock = startClock(t, now);
+        updateTraining({
+            timer: {
+                phase: 'ready', endsAt: now + READY_SECONDS * 1000, goal: t.entry.hangSeconds, held: null,
+                // Cancel during "Get ready" puts the clock back as it was.
+                before: { hangStartedAt: t.hangStartedAt, hangTotal: t.hangTotal, dirty: t.dirty },
+            },
+            // Unsaved, so logging the rep saves the session with its start.
+            ...(clock ? { ...clock, dirty: true } : {}),
+        });
+        runTimer(t.key);
+    },
+    /** Log Rep: the same question, without timing the hang. */
+    askHang() {
+        const t = state.get().training;
+        if (t.logging || t.saving || !entryReady(t)) return;
+        const goal = t.entry.hangSeconds ?? 0;
+        const now = Date.now();
+        updateTraining({ timer: { phase: 'ask', endsAt: null, goal, held: goal, startedAt: now - goal * 1000, endedAt: now } });
+    },
+    stopHang() {
+        const { timer } = state.get().training;
+        if (timer?.phase === 'hang') askHeld(secondsHeld(timer.endsAt, timer.goal, Date.now()));
+    },
+    cancelTimer() {
+        const { timer } = state.get().training;
+        // A timed hang that isn't logged was still a hang, so the rest counts from it.
+        const hung = timer?.phase === 'ask' && timer.before;
+        updateTraining({ timer: null, ...(timer?.phase === 'ready' ? timer.before : hung ? { restFrom: timer.endedAt } : {}) });
+    },
+    setHeld: (held) => updateTraining({ timer: { ...state.get().training.timer, held } }),
+    async finishHang(completed) {
+        const t = state.get().training;
+        if (!t.timer) return;
+        // If it fails, the question stays open to try again.
+        const { held, startedAt, endedAt } = t.timer;
+        const resting = t.restFrom !== null && clockRunning(t, endedAt);
+        const restSeconds = resting ? seconds(t.restFrom, startedAt) : null;
+        if (await trainingActions.logSet({ completed, heldSeconds: held, restSeconds })) {
+            patchDraft(t.key, { timer: null, restFrom: endedAt });
+        }
+    },
+    setCompleted: (completed) => updateTraining(patchValues('edit', () => ({ completed }))),
+    stepHeld: (delta) => updateTraining(patchValues('edit',
+        v => ({ heldSeconds: stepWithin(v.heldSeconds, delta, 0, v.hangSeconds ?? MAX_HANG, 0) }))),
+
+    /** result: for a hang, { completed, heldSeconds }. Returns true once the set is logged. */
+    async logSet(result = {}) {
         const t = state.get().training;
         if (t.logging || t.saving || !t.open) return;
         const exercise = t.open;   // like the values, as it was when Log Set was tapped
-        const values = setValues(t.entry);
+        const values = setValues({ ...t.entry, ...result }, exercise);
         const problem = setProblem(values);
         if (problem) {
             showStatus(problem, 'error');
@@ -765,6 +925,11 @@ const trainingActions = {
             sets: 1,
             reps: values.reps,
             weight: values.weight,
+            ...(isHangExercise(exercise) ? {
+                edgeMm: values.edgeMm, hangSeconds: values.hangSeconds,
+                completed: values.completed, heldSeconds: values.heldSeconds,
+                restSeconds: result.restSeconds ?? null,
+            } : {}),
             performanceHighlight: false,
             notes: null,
         };
@@ -786,7 +951,8 @@ const trainingActions = {
                 // These values are the last set now. Ones changed since Log Set was tapped are for the next.
                 ...(after.entry === t.entry ? { entryTouched: false } : {}),
             });
-            showStatus(`${saved.exercise}: set ${count} logged`);
+            showStatus(`${saved.exercise}: ${setNoun(saved.exercise)} ${count} logged`);
+            return true;
         } catch (err) {
             patchDraft(t.key, { logging: false });
             handleDbError(err);
@@ -801,7 +967,9 @@ const trainingActions = {
         if (!set) return;
         updateTraining({
             open: set.exercise,
-            editing: savingEdits.get(trainingId) || { key: Symbol('edit'), trainingId, reps: set.reps ?? null, weight: formatWeight(set.weight), saving: false },
+            editing: savingEdits.get(trainingId) || { key: Symbol('edit'), trainingId, reps: set.reps ?? null, weight: formatWeight(set.weight), saving: false,
+                ...(isHangExercise(set.exercise) ? { edgeMm: set.edgeMm ?? null, hangSeconds: set.hangSeconds ?? null,
+                    completed: set.completed ?? null, heldSeconds: set.heldSeconds ?? null } : {}) },
         });
     },
     async doneEdit() {
@@ -810,7 +978,7 @@ const trainingActions = {
         if (!e || e.saving) return;
         const finished = (now, sets) => ({ editing: null, ...nextEntry(now, sets) });
         if (!editChanged(t)) return updateTraining(finished(t, t.sets));
-        const values = setValues(e);
+        const values = setValues(e, targetExercise('edit'));
         const problem = setProblem(values);
         if (problem) {
             showStatus(problem, 'error');
@@ -820,15 +988,17 @@ const trainingActions = {
         savingEdits.set(e.trainingId, sending);
         updateTraining({ editing: sending });
         try {
-            const saved = await writing(t.sessionId, db.updateSet({ trainingId: e.trainingId, ...values }));
+            const saved = await writing(t.sessionId, db.updateSet({ trainingId: e.trainingId, ...withoutExercise(values) }));
             const now = openDraft(t.key);
-            showStatus('Set saved');
+            showStatus(setNoun(saved.exercise) === 'rep' ? 'Rep saved' : 'Set saved');
             if (!now) return;
             const sets = now.sets.map(x => (x.trainingId === saved.trainingId ? saved : x));
             // By now this edit may be closed, with another exercise or set open: leave that alone.
             // If its values were changed while it was saving, it stays open with them.
             const mine = now.editing?.key === e.key;
-            const changed = mine && (now.editing.reps !== e.reps || now.editing.weight !== e.weight);
+            const changed = mine && (now.editing.reps !== e.reps || now.editing.weight !== e.weight
+                || now.editing.edgeMm !== e.edgeMm || now.editing.hangSeconds !== e.hangSeconds
+                || now.editing.completed !== e.completed || now.editing.heldSeconds !== e.heldSeconds);
             patchDraft(t.key, {
                 sets,
                 ...(changed ? { editing: { ...now.editing, saving: false } } : mine ? finished(now, sets) : {}),
@@ -861,7 +1031,7 @@ const trainingActions = {
                 sets, pending, editing: null, confirmingDelete: null, deleting: false,
                 ...nextEntry(now, sets),
             });
-            showStatus('Set deleted');
+            showStatus(setNoun(gone?.exercise) === 'rep' ? 'Rep deleted' : 'Set deleted');
         } catch (err) {
             patchDraft(t.key, { deleting: false, confirmingDelete: null });
             handleDbError(err);
@@ -871,7 +1041,7 @@ const trainingActions = {
     async save() {
         const t = state.get().training;
         if (editChanged(t) && !confirm('Your changes to the open set aren’t saved. Save the session anyway?')) return;
-        if (!(await saveTraining())) return;
+        if (!(await saveTraining({ finish: true }))) return;
         // The question above covered the open set as it was then, not changes made since.
         const now = openDraft(t.key);
         finishSave(t, !!now && now.editing !== t.editing && editChanged(now));

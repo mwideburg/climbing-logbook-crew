@@ -2,6 +2,7 @@
 import { groupByMonth, monthName, appendPage } from '../js/logic/months.js';
 import { parse, href } from '../js/router.js';
 import { sessionDeletePrompt } from '../js/logic/format.js';
+import { clockText, totalText } from '../js/logic/session-clock.js';
 import { eq, finish } from './helpers.js';
 
 finish(() => {
@@ -9,6 +10,8 @@ finish(() => {
 
     eq('monthName', monthName('2026-12-22'), 'December 2026');
     eq('monthName January', monthName('2025-01-01'), 'January 2025');
+    eq('clockText', [0, 42, 750, 3725].map(clockText), ['0:00', '0:42', '12:30', '1:02:05']);
+    eq('totalText', [40, 1920, 3600, 3900].map(totalText), ['<1 min', '32 min', '1 h', '1 h 5 min']);
     eq('empty list', groupByMonth([]), []);
     const g = groupByMonth([s('a', '2026-12-22'), s('b', '2026-12-01'), s('c', '2026-11-30'), s('d', '2025-11-15')]);
     eq('groups by month, keeps order', g.map(m => [m.key, m.name, m.sessions.map(x => x.sessionId)]),
