@@ -103,6 +103,9 @@ async function getTokens(params) {
         forget();
         throw new BoardseshError('The connection to Boardsesh has ended. Connect again.', { reconnect: true });
     }
+    if (reply.error === 'invalid_client') {
+        throw new BoardseshError('Boardsesh doesn’t accept this app’s registration. It has to be the Public type (BOARDSESH.md, step 2).');
+    }
     if (!response.ok || !reply.access_token) throw new BoardseshError('Boardsesh didn’t accept the sign-in. Try again in a moment.');
     const tokens = {
         access: reply.access_token,

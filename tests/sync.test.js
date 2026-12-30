@@ -20,6 +20,7 @@ window.fetch = async (url, options = {}) => {
     if (site.offline) throw new TypeError('Failed to fetch');
     if (path === '/api/auth/oauth2/token') {
         const b = Object.fromEntries(options.body);
+        if (site.wrongType) return reply(400, { error: 'invalid_client' });
         if (site.revoked || (b.grant_type === 'refresh_token' && b.refresh_token !== site.refresh)) return reply(400, { error: 'invalid_grant' });
         site.n++;
         Object.assign(site, { access: `a${site.n}`, refresh: `r${site.n}` });
@@ -49,6 +50,7 @@ async function open() {
     byText('button', 'Sync Boards').click();
     await until(() => $('.sync') && !/Scanning/.test($('.sync').textContent), 6000);
 }
+const connectedHere = () => !!localStorage.getItem('boardseshTokens');
 const text = () => $('.sync').textContent;
 const saveBtn = () => $('.bottom-bar .btn--bar');
 
@@ -159,6 +161,13 @@ async function again() {
     byText('button', 'Try Again').click();
     await until(() => /Nothing new/.test(text()));
     check('and can try again', /Nothing new/.test(text()), text());
+
+    site.wrongType = true;
+    tokens({ expiresAt: 0 });
+    await open();
+    check('a wrong registration says what to fix, and keeps the connection', /has to be the Public type/.test(text()) && connectedHere(), text());
+    site.wrongType = false;
+    tokens();
 
     site.access = 'changed';
     site.revoked = true;

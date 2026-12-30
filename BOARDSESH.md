@@ -24,7 +24,7 @@ Copy [add-boardsesh.sql](add-boardsesh.sql) into Supabase's **SQL Editor** and c
 | Publisher name | Your name |
 | Homepage URL | Your app's address, such as `https://YOU.github.io/YOUR-REPO/` |
 | Privacy policy URL | The same, with `privacy.html` at the end |
-| Type | **Public**, for a browser. There is no secret |
+| Where the code is exchanged for tokens | **On the device or in the browser**. If you get a client secret, the other one was chosen: make a new app |
 | Redirect URI | Your app's address again, **with** the slash at the end |
 
 3. Put the **client ID** it gives you in `config.js`, as `boardseshClientId`. It isn't a secret.
