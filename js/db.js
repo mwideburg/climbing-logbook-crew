@@ -5,6 +5,7 @@
 // sign-in has expired, so the caller can send the user back to the login screen.
 
 import { createClient } from '@supabase/supabase-js';
+import { GRADES } from './logic/grades.js';
 import { SESSION_FIELDS, CLIMB_FIELDS, TRAINING_FIELDS, columns, fromRow, toRow } from './fields.js';
 
 // The project's address and public key come from config.js, a plain script that
@@ -260,6 +261,17 @@ export async function getLastSet(exercise, beforeDate) {
 export async function getClimb(climbId) {
     const data = await run('Failed to load the climb', sb.from('climbs').select(columns(CLIMB_FIELDS)).eq('climb_id', climbId).maybeSingle());
     return data ? rowToClimb(data) : null;
+}
+
+/** True when no other climb in the logbook was sent at this climb's grade or harder. */
+export async function isHardestSend({ climbId, grade }) {
+    const data = await run('Failed to check the hardest grade', sb.from('climbs')
+        .select('climb_id')
+        .in('grade', GRADES.slice(GRADES.indexOf(grade)))
+        .in('send_status', ['Flash', 'Send'])
+        .neq('climb_id', climbId)
+        .limit(1));
+    return data.length === 0;
 }
 
 // ---- Writes ----

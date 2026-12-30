@@ -20,19 +20,19 @@ import { groupByMonth } from '../logic/months.js';
 
 const FILTERS = [
     { type: 'all', label: 'All' },
-    { type: 'climbing', label: 'Climbing' },
-    { type: 'training', label: 'Training' },
+    { type: 'climbing', label: 'Expeditions' },
+    { type: 'training', label: 'Holodeck' },
 ];
 
 const EMPTY = {
-    all: 'No sessions yet.',
-    climbing: 'No climbing sessions yet.',
-    training: 'No training sessions yet.',
+    all: 'The log is empty.',
+    climbing: 'No expeditions yet.',
+    training: 'No holodeck training yet.',
 };
 
 export function render(container, data, actions) {
     container.replaceChildren(
-        topbar({ title: 'All Sessions', onBack: actions.back }),
+        topbar({ title: 'Full Log', onBack: actions.back }),
         h('div', { class: 'screen__body sessions' },
             filters(data.list, actions),
             content(data, actions),
@@ -61,7 +61,7 @@ function content(data, actions) {
         if (list.error) {
             return loadError('Couldn’t load sessions.', actions.retry);
         }
-        return h('p', { class: 'empty' }, 'Loading…');
+        return h('p', { class: 'empty' }, 'Scanning…');
     }
     if (list.sessions.length === 0) return h('p', { class: 'empty' }, EMPTY[list.filter]);
 
@@ -77,6 +77,6 @@ function content(data, actions) {
             class: 'btn btn--secondary sessions__more',
             disabled: list.loadingMore,
             onClick: actions.showMore,
-        }, list.loadingMore ? 'Loading…' : 'Show more'),
+        }, list.loadingMore ? 'Scanning…' : 'Show more'),
     ];
 }

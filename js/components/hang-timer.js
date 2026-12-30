@@ -19,7 +19,7 @@ export function hangTimer({ timer, seconds, busy, summary, actions }) {
         class: ['hang', ready ? 'hang--ready' : 'hang--on'],
         role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Hang timer',
     },
-        h('p', { class: 'hang__phase', 'aria-live': 'assertive' }, ready ? 'Get ready' : 'Hang'),
+        h('p', { class: 'hang__phase', 'aria-live': 'assertive' }, ready ? 'Stand By' : 'Engage'),
         h('p', { id: COUNT_ID, class: 'hang__count mono' }, seconds),
         h('p', { class: 'hang__summary mono' }, summary),
         h('button', {

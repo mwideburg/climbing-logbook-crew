@@ -22,7 +22,7 @@ const climbHash = (c) => `#/session/${c.session_id}/climb/${c.climb_id}`;
 
 async function home() {
     location.hash = '#/';
-    await until(() => byText('button', 'Start Climbing Session'));
+    await until(() => byText('button', 'Begin Expedition'));
     await sleep(50);   // let Home's own queries finish
     clear();
 }
@@ -87,7 +87,7 @@ async function lateFailure() {
         const load = await openHeld(second);
         fail();
         await sleep(50);
-        check(`#64 ${what}: a late failure doesn’t stop its loading`, /Loading/.test(text()) && !tryAgain(), text());
+        check(`#64 ${what}: a late failure doesn’t stop its loading`, /Loading|Scanning/.test(text()) && !tryAgain(), text());
         load();
         await until(shown);
         check(`#64 ${what}: and it opens`, shown(), text());
@@ -111,8 +111,8 @@ async function lateFailure() {
 async function damagedLink() {
     for (const hash of ['#/session/%E0', '#/session/%', '#/session/S1000/climb/%E0%A4']) {
         const page = await frame({ hash });
-        await until(() => page.button('Start Climbing Session'), 1000);
-        check(`#68 ${hash} opens Home`, !!page.button('Start Climbing Session'), page.text());
+        await until(() => page.button('Begin Expedition'), 1000);
+        check(`#68 ${hash} opens Home`, !!page.button('Begin Expedition'), page.text());
     }
     const page = await frame({ hash: '#/session/%E0', query: '?token=none' });
     await until(() => page.find('#login-email'), 1000);
@@ -124,8 +124,8 @@ async function damagedLink() {
     location.hash = `#/session/${climbing[0]}`;
     await until(saveBtn);
     location.hash = '#/session/%E0';
-    await until(() => byText('button', 'Start Climbing Session'), 1000);
-    check('#68 in the open app: goes Home', !!byText('button', 'Start Climbing Session'), text());
+    await until(() => byText('button', 'Begin Expedition'), 1000);
+    check('#68 in the open app: goes Home', !!byText('button', 'Begin Expedition'), text());
 }
 
 // #69: signing back in loads what the expired sign-in couldn't, and Edit Climb can be tried again.
@@ -180,17 +180,17 @@ async function failedScript() {
     ]) {
         const page = await frame({ change });
         await until(() => page.button('Reload'), 1000);
-        check(`#82 ${what}: says it couldn’t load`, /Couldn’t load/.test(page.text()) && !/Loading/.test(page.text()), page.text());
+        check(`#82 ${what}: says it couldn’t load`, /Couldn’t load/.test(page.text()) && !/Loading|Scanning/.test(page.text()), page.text());
         check(`#82 ${what}: offers Reload`, !!page.button('Reload'), page.text());
     }
     const page = await frame({});
-    await until(() => page.button('Start Climbing Session'), 1000);
-    check('#82 nothing missing: starts as usual', !!page.button('Start Climbing Session') && !page.button('Reload'), page.text());
+    await until(() => page.button('Begin Expedition'), 1000);
+    check('#82 nothing missing: starts as usual', !!page.button('Begin Expedition') && !page.button('Reload'), page.text());
     $('iframe').remove();
 }
 
 finish(async () => {
-    await until(() => byText('button', 'Start Climbing Session'));
+    await until(() => byText('button', 'Begin Expedition'));
     await lateFailure();
     await damagedLink();
     await afterSigningIn();

@@ -95,7 +95,7 @@ async function missingModule() {
 }
 
 finish(async () => {
-    await until(() => byText('button', 'Start Climbing Session'));
+    await until(() => byText('button', 'Begin Expedition'));
     await preloads();
     await missingModule();
     await neededData();

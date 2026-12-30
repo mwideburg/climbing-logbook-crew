@@ -41,9 +41,9 @@ export function climbName(name, grade) {
     return grade ? `Unnamed ${grade}` : 'Unnamed';
 }
 
-/** What a session is called in lists: its location, or 'Training'. */
+/** What a session is called in lists: its location, or 'Holodeck Training'. */
 export function sessionName(session) {
-    return session.sessionType === 'training' ? 'Training' : (session.location || 'Climbing');
+    return session.sessionType === 'training' ? 'Holodeck Training' : (session.location || 'Expedition');
 }
 
 /**

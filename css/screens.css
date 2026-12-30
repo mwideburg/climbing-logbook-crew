@@ -1,7 +1,13 @@
 /* Per-screen layout only. Look and feel lives in base.css and components.css. */
 
 .screen__body {
-    padding: 24px var(--pad-screen) 40px;
+    /* The rail: the header's inside corner, then blocks of color down the left side. */
+    background:
+        radial-gradient(circle at 100% 100%, transparent 19.5px, var(--frame) 20px) var(--rail) 0 / 20px 20px no-repeat,
+        linear-gradient(var(--frame) 120px, var(--page) 120px 125px, var(--frame-2) 125px 250px, var(--page) 250px 255px,
+            var(--frame-3) 255px 330px, var(--page) 330px 335px, var(--frame) 335px) 0 0 / var(--rail) 100% no-repeat;
+    padding: 24px var(--pad-screen) 40px calc(var(--rail) + 14px);
+    flex-grow: 1;
     display: flex;
     flex-direction: column;
     gap: var(--gap-section);
@@ -53,7 +59,7 @@
 .training__date::after {
     content: '';
     width: 20px; height: 20px;
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='5' width='16' height='15' rx='2'/%3E%3Cpath d='M4 10h16M9 3v4M15 3v4'/%3E%3C/svg%3E") no-repeat center;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 24 24' fill='none' stroke='%2399ccff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='5' width='16' height='15' rx='2'/%3E%3Cpath d='M4 10h16M9 3v4M15 3v4'/%3E%3C/svg%3E") no-repeat center;
 }
 .training__card { padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow: visible; }
 .training__card-head { display: flex; justify-content: space-between; align-items: center; min-height: 44px; }
@@ -66,12 +72,12 @@
 }
 .training__change select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
 .training__last { margin-top: -10px; font-size: 15px; color: var(--muted); }
-.training__sets { display: flex; flex-direction: column; margin-top: -4px; border-bottom: 1px solid #f1f5f9; }
+.training__sets { display: flex; flex-direction: column; margin-top: -4px; border-bottom: 1px solid var(--border); }
 .training__steppers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; justify-items: center; }
 .training__ready { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px; }
 .training__ready .segmented__btn { height: 44px; }
 .training__entry { display: flex; flex-direction: column; gap: 16px; }
-.training__log { height: 64px; font-size: 19px; }
+.training__log { background: var(--gold); height: 64px; font-size: 19px; }
 .training__row {
     width: 100%;
     height: 60px;
@@ -86,18 +92,18 @@
     color: var(--ink);
     text-align: left;
 }
-.training__row:active { background: var(--page); }
+.training__row:active { background: var(--surface-press); }
 .training__row-name { font-size: 19px; font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
 .training__row-summary { font-size: 16px; color: var(--muted); white-space: nowrap; }
 .training__add {
     height: 52px;
     justify-content: center;
-    border: 2px dashed #cbd5e1;
+    border: 2px dashed var(--border-input);
     border-radius: var(--radius-card);
     background: transparent;
     font-size: 17px;
     font-weight: 500;
-    color: var(--ink-hover);
+    color: var(--blue);
 }
 .training__add-text { display: inline-flex; align-items: center; gap: 6px; }
 .training__end { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }

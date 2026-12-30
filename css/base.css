@@ -1,32 +1,42 @@
-/* Slate palette, amber as the pop colour, IBM Plex type. */
+/* Starship console: black screen, blocks of orange, gold and pale blue, tall capitals. */
 :root {
-    --ink: #1e293b;          /* text, header bar, climbing marker, primary button */
-    --ink-hover: #334155;
-    --page: #f8fafc;         /* page background */
-    --surface: #ffffff;      /* cards, inputs */
-    --border: #e2e8f0;       /* card borders, row dividers */
-    --border-input: #d1d5db; /* input and secondary button borders */
-    --muted: #475569;        /* dates, secondary text */
-    --subtle: #64748b;       /* icons */
-    --faint: #94a3b8;        /* chevrons */
-    --label: #374151;        /* form labels */
-    --on-ink: #ffffff;
-    --on-ink-muted: #cbd5e1;
-    --amber: #f59e0b;        /* training marker, Project tag, Log Set */
-    --danger: #dc2626;
-    --danger-bg: #fef2f2;
-    --success: #15803d;
-    --success-bg: #f0fdf4;
+    color-scheme: dark;
+    --orange: #ff9933;
+    --gold: #ffcc66;
+    --blue: #99ccff;         /* everything training */
+    --rust: #dd6644;
+
+    --frame: var(--orange);  /* header, rail and main button of this screen */
+    --frame-2: var(--gold);
+    --frame-3: var(--rust);
+
+    --ink: #ffe8c8;          /* text */
+    --page: #000000;
+    --surface: #1a1714;      /* rows, inputs */
+    --surface-press: #332b22;
+    --border: #3d342a;
+    --border-input: #7a6242;
+    --muted: #d3b48a;        /* dates, secondary text */
+    --subtle: #b3966e;       /* icons, hints */
+    --label: var(--gold);
+    --on-color: #000000;     /* text on a color block */
+    --danger: #ff7a66;
+    --danger-bg: #33110b;
 
     --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
-    --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+    --font-console: 'Antonio', 'Arial Narrow', 'Roboto Condensed', system-ui, sans-serif;
+    --font-mono: var(--font-console);
 
     --radius-input: 10px;
     --radius-card: 12px;
     --gap-section: 24px;
-    --pad-screen: 20px;
+    --pad-screen: 16px;
+    --rail: 20px;            /* the color bar down the left side */
     --max-width: 480px;
 }
+
+/* Training screens are blue. */
+.app:has(.training) { --frame: var(--blue); --frame-2: var(--gold); --frame-3: var(--orange); --label: var(--blue); }
 
 *, *::before, *::after { box-sizing: border-box; }
 
@@ -48,14 +58,25 @@ button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 
 a { color: var(--ink); }
-a:hover { color: var(--ink-hover); }
+a:hover { color: var(--gold); }
 
-.mono { font-family: var(--font-mono); font-weight: 500; }
+.mono { font-family: var(--font-mono); font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
+
+/* Console type: titles, labels and buttons. What the user writes stays in the plain font. */
+h1, h2, .btn, .btn-small, .link-btn, .field__label, .segmented__btn, .tag, .stepper__label, .check-row,
+.wheel__label, .clock__label, .set-edit__title, .hang__phase, .session-row, .training__row, .training__add, .picker {
+    font-family: var(--font-console);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
 
 .app {
     max-width: var(--max-width);
     margin: 0 auto;
     min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--page);
 }
 
 .boot {

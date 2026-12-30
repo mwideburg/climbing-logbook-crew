@@ -9,7 +9,7 @@ import { topbar } from '../components/topbar.js';
 
 export function render(container, data, actions) {
     container.replaceChildren(
-        topbar({ title: 'My Logbook' }),
+        topbar({ title: 'Captain’s Log' }),
         h('div', { class: 'screen__body' },
             h('div', { class: 'load-error' },
                 h('p', { class: 'error-text', role: 'alert' }, 'Can’t connect. Check your signal and try again.'),

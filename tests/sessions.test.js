@@ -40,7 +40,7 @@ async function filterFlow(type, total, pages) {
     check(`${type}: ${pages - 1} Show more taps load everything`, clicks === pages - 1, clicks);
     check(`${type}: all ${total} rows shown`, rows().length === total, rows().length);
     check(`${type}: Show more gone at the end`, !moreBtn());
-    check(`${type}: rows in order, no repeats`, JSON.stringify(rowNames()) === JSON.stringify(exp.map(s => s.session_type === 'training' ? 'Training' : (s.location || 'Climbing'))));
+    check(`${type}: rows in order, no repeats`, JSON.stringify(rowNames()) === JSON.stringify(exp.map(s => s.session_type === 'training' ? 'Holodeck Training' : (s.location || 'Expedition'))));
     const hs = headings();
     check(`${type}: one heading per month, newest first`, JSON.stringify(hs) === JSON.stringify(monthsOf(exp)), hs.join('|'));
     check(`${type}: markers match type`, type === 'all' || rows().every(r =>
@@ -49,7 +49,7 @@ async function filterFlow(type, total, pages) {
 
 async function openFromHomeHash(id) {
     location.hash = '#/';
-    await until(() => byText('button', 'View All Sessions'));
+    await until(() => byText('button', 'View Full Log'));
     location.hash = `#/session/${id}`;
     await until(() => location.hash === `#/session/${id}` && saveBtn() && !$('.empty'));
 }
@@ -63,10 +63,10 @@ async function deleteFlow() {
 
     // New climbing session: Save Session, no Delete until saved.
     location.hash = '#/';
-    await until(() => byText('button', 'Start Climbing Session'));
-    byText('button', 'Start Climbing Session').click();
+    await until(() => byText('button', 'Begin Expedition'));
+    byText('button', 'Begin Expedition').click();
     await until(() => location.hash === '#/climbing/new' && saveBtn());
-    check('new session: button says Save Session', saveBtn().textContent === 'Save Session', saveBtn().textContent);
+    check('new session: button says Save Session', saveBtn().textContent === 'Save to Log', saveBtn().textContent);
     check('new session: no Delete Session', !delBtn());
     if (!$('.session__location select').value) {
         const sel = $('.session__location select'); sel.value = sel.options[1].value; sel.dispatchEvent(new Event('change'));
@@ -75,14 +75,14 @@ async function deleteFlow() {
     await until(() => /climb\/new$/.test(location.hash) && $('.topbar__close'));
     $('.topbar__close').click();
     await until(() => /^#\/session\/[^/]+$/.test(location.hash) && saveBtn() && $('.session__climbs'));
-    check('started here, saved once: still Save Session', saveBtn().textContent === 'Save Session', saveBtn().textContent);
+    check('started here, saved once: still Save Session', saveBtn().textContent === 'Save to Log', saveBtn().textContent);
     check('started here, saved once: Delete Session shown', !!delBtn(), location.hash);
     const newId = location.hash.split('/').pop();
     delBtn().click();
     await until(() => sheet());
     check('new session sheet: no climbs named', /will be deleted/.test(sheet().textContent) && !/climb/.test($('.sheet__text').textContent) && !!byText('.sheet button', 'Delete Session'), $('.sheet__text')?.textContent);
     byText('.sheet button', 'Delete Session').click();
-    await until(() => byText('button', 'View All Sessions'));
+    await until(() => byText('button', 'View Full Log'));
     check('deleting a session started from Home goes Home', location.hash === '#/');
     check('it is gone from the data', !db.sessions.some(x => x.session_id === newId));
 
@@ -90,7 +90,7 @@ async function deleteFlow() {
     const withClimbs = sorted('climbing').find(x => climbsOf(x.session_id) >= 2);
     const nClimbs = climbsOf(withClimbs.session_id);
     const idx = sorted('climbing').indexOf(withClimbs);
-    byText('button', 'View All Sessions').click();
+    byText('button', 'View Full Log').click();
     await until(() => rows().length);
     $('.sessions__filter[data-filter="climbing"]').click();
     await until(() => filterOn() === 'climbing' && rows().length === 50 && !$('.empty'));
@@ -138,7 +138,7 @@ async function deleteFlow() {
     check('one delete on sessions, nothing else deleted by the app', dw.length === 1 + 1 && dw.at(-1).table === 'sessions' && dw.at(-1).filter.trim() === `session_id=${withClimbs.session_id}`, JSON.stringify(dw));
     check('cascade removed its climbs', climbsOf(withClimbs.session_id) === 0);
     check('status says Session deleted', /Session deleted/.test(lastStatus()), lastStatus());
-    const nameOf = x => x.session_type === 'training' ? 'Training' : (x.location || 'Climbing');
+    const nameOf = x => x.session_type === 'training' ? 'Holodeck Training' : (x.location || 'Expedition');
     check('list refreshed without it, filter kept', filterOn() === 'climbing' && rows().length === Math.min(total, 171)
         && JSON.stringify(rowNames()) === JSON.stringify(sorted('climbing').slice(0, rows().length).map(nameOf)), `${rows().length} of ${total}`);
     window.confirm = () => true;
@@ -152,17 +152,17 @@ async function deleteFlow() {
     check('past training session: Delete Session shown', !!delBtn());
     delBtn().click();
     await until(() => sheet());
-    check('training sheet names Training and its sets', /^Training on .* and its \d+ sets will be deleted\. This can’t be undone\.$/.test($('.sheet__text').textContent) && $('.sheet__text').textContent.includes(`its ${nSets} sets`), $('.sheet__text').textContent);
+    check('training sheet names Training and its sets', /^Holodeck Training on .* and its \d+ sets will be deleted\. This can’t be undone\.$/.test($('.sheet__text').textContent) && $('.sheet__text').textContent.includes(`its ${nSets} sets`), $('.sheet__text').textContent);
     byText('.sheet button', 'Delete Session and Sets').click();
-    await until(() => byText('button', 'View All Sessions') && !$('.sheet'));
+    await until(() => byText('button', 'View Full Log') && !$('.sheet'));
     await sleep(100);
     check('training delete goes Home (opened outside the list)', location.hash === '#/');
     check('cascade removed its sets', setsOf(tr.session_id) === 0 && !db.sessions.some(x => x.session_id === tr.session_id));
 
     // New training session: Save Session label.
-    byText('button', 'Start Training Session').click();
+    byText('button', 'Begin Holodeck Training').click();
     await until(() => location.hash === '#/training/new' && saveBtn());
-    check('new training: Save Session, no Delete', saveBtn().textContent === 'Save Session' && !delBtn());
+    check('new training: Save Session, no Delete', saveBtn().textContent === 'Save to Log' && !delBtn());
 
     // Singular: a climbing session with exactly one climb.
     const one = window.__db.sessions.find(x => x.session_type === 'climbing' && climbsOf(x.session_id) === 1);
@@ -182,12 +182,12 @@ async function run() {
         rows().forEach((r, i) => { if (exp[i]) r.dataset.id = exp[i].session_id; });
     };
 
-    await until(() => byText('button', 'View All Sessions'));
-    check('home loads', !!byText('button', 'View All Sessions'));
-    byText('button', 'View All Sessions').click();
+    await until(() => byText('button', 'View Full Log'));
+    check('home loads', !!byText('button', 'View Full Log'));
+    byText('button', 'View Full Log').click();
     await until(() => rows().length);
     check('route is #/sessions', location.hash === '#/sessions', location.hash);
-    check('title All Sessions', $('.topbar__title')?.textContent === 'All Sessions');
+    check('title All Sessions', $('.topbar__title')?.textContent === 'Full Log');
     check('All is on by default', filterOn() === 'all');
 
     // Month split by the page boundary keeps one heading.
@@ -248,7 +248,7 @@ async function run() {
     await until(() => location.hash === '#/sessions' && rows().length);
     check('Save from a listed session returns to All Sessions', location.hash === '#/sessions', location.hash);
     check('Save wrote one session update', window.__writes.slice(writesBefore).some(w => w.table === 'sessions' && w.op === 'update' && w.filter.includes(cId)));
-    check('Save shows its status on the list', /Session saved/.test(lastStatus()), lastStatus());
+    check('Save shows its status on the list', /Log entry (recorded|updated)/.test(lastStatus()), lastStatus());
     check('climbing filter kept after save', filterOn() === 'climbing');
 
     // A session's Add Climb round trip still goes back to the list.
@@ -291,32 +291,32 @@ async function run() {
     $('.sessions__filter[data-filter="training"]').click();
     await sleep(700);
     check('a slower, older load never replaces the newer filter',
-        filterOn() === 'training' && rowNames().every(n => n === 'Training') && rows().length === 50, `${filterOn()} ${rows().length}`);
+        filterOn() === 'training' && rowNames().every(n => n === 'Holodeck Training') && rows().length === 50, `${filterOn()} ${rows().length}`);
 
     // Show more is ignored while loading (double tap).
     window.__delayNext = 200;
     const qBefore = window.__queries.length;
     moreBtn().click(); moreBtn().click();
-    check('Show more shows Loading… and is disabled', moreBtn().disabled && moreBtn().textContent === 'Loading…');
+    check('Show more shows Loading… and is disabled', moreBtn().disabled && moreBtn().textContent === 'Scanning…');
     await until(() => rows().length === 100);
     check('double tap on Show more loads one page', window.__queries.length - qBefore === 1 && rows().length === 100, window.__queries.length - qBefore);
 
     // Topbar Back goes Home; coming back starts fresh on All.
     $('.topbar__back').click();
-    await until(() => location.hash === '#/' && byText('button', 'View All Sessions'));
-    check('Back on All Sessions goes Home', !!byText('button', 'View All Sessions'));
-    byText('button', 'View All Sessions').click();
+    await until(() => location.hash === '#/' && byText('button', 'View Full Log'));
+    check('Back on All Sessions goes Home', !!byText('button', 'View Full Log'));
+    byText('button', 'View Full Log').click();
     await until(() => rows().length);
     check('re-opening starts on All with one page', filterOn() === 'all' && rows().length === 50);
 
     // Regression: a session opened from Home goes back Home.
     $('.topbar__back').click();
-    await until(() => byText('button', 'View All Sessions'));
+    await until(() => byText('button', 'View Full Log'));
     $$('.home__recent .session-row')[0].click();
     await until(() => /#\/session\//.test(location.hash) && saveBtn());
     $('.topbar__back').click();
-    await until(() => byText('button', 'View All Sessions'));
-    check('session from Home: Back goes Home', location.hash === '#/' && !!byText('button', 'View All Sessions'), location.hash);
+    await until(() => byText('button', 'View Full Log'));
+    check('session from Home: Back goes Home', location.hash === '#/' && !!byText('button', 'View Full Log'), location.hash);
 
     await deleteFlow();
 }

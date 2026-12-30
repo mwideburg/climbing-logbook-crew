@@ -3,7 +3,7 @@
 import { check, eq, sleep, until, $, $$, byText, finish } from './helpers.js';
 
 const db = window.__db;
-const START_CLIMBING = 'Start Climbing Session', START_TRAINING = 'Start Training Session';
+const START_CLIMBING = 'Begin Expedition', START_TRAINING = 'Begin Holodeck Training';
 window.confirm = () => true;
 
 const saveBtn = () => $('.bottom-bar .btn--bar');
@@ -52,7 +52,7 @@ async function thisDeviceOnly() {
     await signIn();
 
     window.__failNext = 'JWT expired';
-    byText('button', 'View All Sessions').click();
+    byText('button', 'View Full Log').click();
     await until(onLogin);
     eq('#77 so does an expired sign-in', window.__signOuts, ['local', 'local']);
     await signIn();
@@ -66,7 +66,7 @@ async function failedRefresh() {
     await home();
     window.__token = 'offline';
     clear();
-    byText('button', 'View All Sessions').click();
+    byText('button', 'View Full Log').click();
     await until(tryAgain);
     check('#55 All Sessions: shows an error, not an empty list', !!tryAgain() && !$('.empty'), $('.screen__body').textContent);
     check('#55 All Sessions: says it can’t connect', connection.test(lastStatus()), lastStatus());
