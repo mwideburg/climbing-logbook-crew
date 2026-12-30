@@ -25,7 +25,7 @@ export const SESSION_FIELDS = [
     { prop: 'date',        col: 'date',         required: true, requiredMsg: 'Choose a date',
       valid: v => /^\d{4}-\d{2}-\d{2}$/.test(v), invalidMsg: 'Choose a valid date' },
     { prop: 'location',    col: 'location',     required: s => s.sessionType === 'climbing',
-      requiredMsg: 'Choose a location first' },
+      requiredMsg: 'Choose a destination first' },
     { prop: 'rating',      col: 'rating',
       valid: v => Number.isInteger(v) && v >= 1 && v <= 10, invalidMsg: 'Rating must be 1–10' },
     { prop: 'notes',       col: 'notes' },

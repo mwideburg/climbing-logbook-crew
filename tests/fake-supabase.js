@@ -44,6 +44,8 @@ class Query {
     update(patch) { this.op = 'update'; this.payload = patch; return this; }
     delete() { this.op = 'delete'; return this; }
     eq(col, v) { this.filters.push(r => r[col] === v); this.desc = (this.desc || '') + ` ${col}=${v}`; return this; }
+    neq(col, v) { this.filters.push(r => r[col] !== v); return this; }
+    in(col, list) { this.filters.push(r => list.includes(r[col])); return this; }
     lt(col, v) { this.filters.push(r => r[col] < v); return this; }
     order(col, { ascending = true } = {}) { this.orders.push([col, ascending]); return this; }
     limit(n) { this.lim = n; return this; }

@@ -27,7 +27,7 @@ export function render(container, data, actions) {
     const s = data.session;
     // A session opened from a list isn't known to be climbing until it loads.
     const known = !(s.loading || s.loadError || s.notFound) || s.isNew;
-    const header = topbar({ title: known ? 'Climbing Session' : 'Session', onBack: actions.back });
+    const header = topbar({ title: known ? 'Expedition' : 'Log Entry', onBack: actions.back });
 
     if (s.loading || s.loadError || s.notFound) {
         show(container, header, h('div', { class: 'screen__body' }, loadingMessage(s, actions)));
@@ -52,7 +52,7 @@ export function render(container, data, actions) {
                 && loadError('Couldn’t load locations.', actions.retryLocations),
             ratingRow({ value: s.rating, onSelect: actions.setRating }),
             h('div', { class: 'field' },
-                h('label', { class: 'field__label', for: 'session-notes' }, 'Session Notes'),
+                h('label', { class: 'field__label', for: 'session-notes' }, 'Expedition Notes'),
                 notes),
             climbsSection(s, actions),
             !s.isNew && h('button', {
@@ -64,7 +64,7 @@ export function render(container, data, actions) {
             h('button', {
                 type: 'button', class: 'btn btn--primary btn--bar',
                 disabled: s.saving || s.deletingSession, onClick: actions.save,
-            }, s.saving ? 'Saving…' : (s.startedHere ? 'Save Session' : 'Save Changes'))),
+            }, s.saving ? 'Saving…' : (s.startedHere ? 'Save to Log' : 'Save Changes'))),
         ...(s.confirmingSessionDelete ? [confirmSheet({
             title: 'Delete this session?',
             ...sessionDeletePrompt(s, s.climbs.length, data.today),
@@ -76,7 +76,7 @@ export function render(container, data, actions) {
 }
 
 function loadingMessage(s, actions) {
-    if (s.loading) return h('p', { class: 'empty' }, 'Loading…');
+    if (s.loading) return h('p', { class: 'empty' }, 'Scanning…');
     if (s.notFound) return h('p', { class: 'empty' }, 'This session doesn’t exist any more.');
     return h('div', { class: 'session__load-error' },
         h('p', { class: 'error-text' }, s.loadError),
@@ -92,12 +92,12 @@ function locationPicker(s, { locations, locationsError }, actions) {
         disabled: locations === null,
         onChange: (e) => actions.setLocation(e.target.value),
     },
-        h('option', { value: '', disabled: true, selected: !s.location }, 'Choose location'),
+        h('option', { value: '', disabled: true, selected: !s.location }, 'Choose destination'),
         names.map(name => h('option', { value: name, selected: name === s.location }, name)),
     );
     return picker({
         control: select,
-        text: s.location || (locations === null && !locationsError ? 'Loading…' : 'Choose location'),
+        text: s.location || (locations === null && !locationsError ? 'Scanning…' : 'Choose destination'),
         placeholder: !s.location,
         extraClass: 'session__location',
     });
@@ -117,7 +117,7 @@ function datePicker(s, today, actions) {
 function climbsSection(s, actions) {
     const list = s.climbs.length
         ? h('div', { class: 'card' }, s.climbs.map(c => climbRow(c, actions.openClimb)))
-        : h('p', { class: 'session__no-climbs' }, 'No climbs logged. Climbs are optional.');
+        : h('p', { class: 'session__no-climbs' }, 'No climbs on record. They’re optional.');
     return h('section', { class: 'session__climbs' },
         h('div', { class: 'session__climbs-head' },
             h('h2', { class: 'section-title' }, 'Climbs'),

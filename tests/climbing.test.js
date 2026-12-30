@@ -5,7 +5,7 @@ import { check, eq, sleep, until, $, byText, finish } from './helpers.js';
 const db = window.__db;
 window.confirm = () => true;
 
-const START = 'Start Climbing Session', STORED = 'lastLocation';
+const START = 'Begin Expedition', STORED = 'lastLocation';
 const homePicker = () => $('#home-location');
 const picker = () => $('.session__location select');
 const saveBtn = () => $('.bottom-bar .btn--bar');
@@ -153,7 +153,39 @@ async function unnamedClimb() {
     eq('#60 so does the message', lastStatus(), 'Unnamed V7 deleted');
 }
 
+// The achievement pop-up, and the hardest-grade check behind it.
+async function achievements() {
+    const id = db.sessions.findLast(s => s.session_type === 'climbing').session_id;
+    const title = () => $('.achievement__title')?.textContent || '';
+    async function log(grade, status) {
+        $('#achievement').replaceChildren();
+        location.hash = `#/session/${id}/climb/new`;
+        await until(() => $('#climb-name'));
+        change($('#climb-grade'), grade);
+        byText('.segmented__btn', status).click();
+        clear();
+        saveBtn().click();
+        await until(() => !$('#climb-name'));
+        await sleep(100);
+    }
+    await log('V1', 'Send');
+    eq('achievement: an easier send shows nothing', title(), '');
+    await log('V1', 'Flash');
+    eq('achievement: a flash', title(), 'Flash');
+    await log('V12', 'Attempt');
+    eq('achievement: a hard attempt shows nothing', title(), '');
+    await log('V12', 'Send');
+    eq('achievement: a new hardest grade', title(), 'New Hardest Grade');
+    await log('V12', 'Send');
+    eq('achievement: the same grade again isn’t new', title(), '');
+    $('#achievement').replaceChildren();
+    await log('V12', 'Flash');
+    $('.achievement__card').click();
+    eq('achievement: a tap closes it', title(), '');
+}
+
 finish(async () => {
     await startingLocation();
     await unnamedClimb();
+    await achievements();
 });

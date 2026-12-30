@@ -3,6 +3,7 @@ import { groupByMonth, monthName, appendPage } from '../js/logic/months.js';
 import { parse, href } from '../js/router.js';
 import { sessionDeletePrompt } from '../js/logic/format.js';
 import { clockText, totalText } from '../js/logic/session-clock.js';
+import { earned, mayBeHardest, achievement } from '../js/logic/achievements.js';
 import { eq, finish } from './helpers.js';
 
 finish(() => {
@@ -33,6 +34,18 @@ finish(() => {
     eq('climbing, 2 climbs', sessionDeletePrompt(cs, 2, T), { text: 'Gym 1 on Dec 20 and its 2 climbs will be deleted. This can’t be undone.', confirmLabel: 'Delete Session and Climbs' });
     eq('climbing, 1 climb', sessionDeletePrompt(cs, 1, T), { text: 'Gym 1 on Dec 20 and its 1 climb will be deleted. This can’t be undone.', confirmLabel: 'Delete Session and Climb' });
     eq('climbing, no climbs', sessionDeletePrompt(cs, 0, T), { text: 'Gym 1 on Dec 20 will be deleted. This can’t be undone.', confirmLabel: 'Delete Session' });
-    eq('training, 6 sets, past year', sessionDeletePrompt(ts, 6, T), { text: 'Training on Nov 3, 2025 and its 6 sets will be deleted. This can’t be undone.', confirmLabel: 'Delete Session and Sets' });
+    eq('training, 6 sets, past year', sessionDeletePrompt(ts, 6, T), { text: 'Holodeck Training on Nov 3, 2025 and its 6 sets will be deleted. This can’t be undone.', confirmLabel: 'Delete Session and Sets' });
     eq('training, 1 set', sessionDeletePrompt(ts, 1, T).confirmLabel, 'Delete Session and Set');
+
+    const c = (sendStatus, more = {}) => ({ boulderName: 'Test Arete', grade: 'V5', sendStatus, isProject: false, ...more });
+    eq('achievement: an attempt earns nothing', earned(c('Attempt', { isProject: true }), null, true), []);
+    eq('achievement: a plain send earns nothing', earned(c('Send'), null, false), []);
+    eq('achievement: a flash', earned(c('Flash'), null, false), ['flash']);
+    eq('achievement: all three, hardest first', earned(c('Flash', { isProject: true }), null, true), ['hardest', 'project', 'flash']);
+    eq('achievement: a project that goes from attempt to send', earned(c('Send', { isProject: true }), c('Attempt', { isProject: true }), false), ['project']);
+    eq('achievement: editing a climb already sent earns nothing', earned(c('Flash', { isProject: true }), c('Flash', { isProject: true }), true), []);
+    eq('achievement: only a new send or grade is checked', [mayBeHardest(c('Send'), null), mayBeHardest(c('Send'), c('Send')), mayBeHardest(c('Attempt'), null)], [true, false, false]);
+    eq('achievement: nothing earned, no pop-up', achievement([], c('Send')), null);
+    eq('achievement: names the grade', /V5/.test(achievement(['hardest'], c('Send'), 0).lines[0]), true);
+    eq('achievement: an unnamed climb is "this one"', /this one/.test(achievement(['project'], c('Send', { boulderName: 'Unnamed V5' }), 0).lines[0]), true);
 });

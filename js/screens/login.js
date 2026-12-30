@@ -23,7 +23,7 @@ export function render(container, data, actions) {
             actions.signIn(email.value.trim(), password.value);
         },
     },
-        h('p', { class: 'login__intro' }, 'Sign in to your logbook.'),
+        h('p', { class: 'login__intro' }, 'Identify yourself to open the log.'),
         h('div', { class: 'field' },
             h('label', { class: 'field__label', for: 'login-email' }, 'Email'), email),
         h('div', { class: 'field' },
@@ -34,7 +34,7 @@ export function render(container, data, actions) {
     );
 
     container.replaceChildren(
-        topbar({ title: 'My Logbook' }),
+        topbar({ title: 'Captain’s Log' }),
         h('div', { class: 'screen__body' }, form),
     );
 

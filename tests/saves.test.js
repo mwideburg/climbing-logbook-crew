@@ -4,7 +4,7 @@ import { check, eq, sleep, until, $, $$, byText, finish } from './helpers.js';
 
 const db = window.__db;
 const SLOW = 300;   // how long a slow save takes
-const START_CLIMBING = 'Start Climbing Session', START_TRAINING = 'Start Training Session';
+const START_CLIMBING = 'Begin Expedition', START_TRAINING = 'Begin Holodeck Training';
 
 let asked = 0;
 window.confirm = () => { asked++; return true; };
@@ -158,7 +158,7 @@ async function leftTheScreen() {
     // Save Changes from All Sessions, then Back.
     for (const kind of ['climbing', 'training']) {
         await home();
-        byText('button', 'View All Sessions').click();
+        byText('button', 'View Full Log').click();
         await until(() => $('.sessions__filter'));
         $(`.sessions__filter[data-filter="${kind}"]`).click();
         await until(() => $$('.sessions__month .session-row').length);
@@ -169,7 +169,7 @@ async function leftTheScreen() {
         await until(() => location.hash === '#/sessions');
         await sleep(SLOW + 50);
         check(`#49 ${kind}: Save Changes then Back stays on All Sessions`, location.hash === '#/sessions', location.hash);
-        check(`#49 ${kind}: it still says the session was saved`, /Session saved/.test(lastStatus()), lastStatus());
+        check(`#49 ${kind}: it still says the session was saved`, /Log entry (recorded|updated)/.test(lastStatus()), lastStatus());
     }
 
     // Save Changes, then a climb is opened.
@@ -606,7 +606,7 @@ async function reopened() {
             if (fails) window.__failNext = 'save failed';
             slowClick(saveBtn());
             await reopen(id);
-            check(`#88 ${kind}: waits for the save`, /Loading/.test(message()), message());
+            check(`#88 ${kind}: waits for the save`, /Loading|Scanning/.test(message()), message());
             await shown();
             const now = fails ? old : want;
             check(`#88 ${kind}: shows the ${fails ? 'stored values after a failed save' : 'saved values'}`, rating() === now, `${rating()}, not ${now}`);
@@ -659,7 +659,7 @@ async function reopened() {
     window.__delayNext = SLOW;   // the next query: moving the sets
     await until(() => row(day).date === '2026-08-08');
     await sleep(50);
-    check('#88 training: still waits while the sets move', /Loading/.test(message()) && setsOf(day)[0].date !== '2026-08-08', message());
+    check('#88 training: still waits while the sets move', /Loading|Scanning/.test(message()) && setsOf(day)[0].date !== '2026-08-08', message());
     await shown();
     eq('#88 training: then shows the new date, with the sets moved', [$('input[type="date"]').value, ...new Set(setsOf(day).map(x => x.date))], ['2026-08-08', '2026-08-08']);
 

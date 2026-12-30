@@ -19,7 +19,7 @@ async function chosenWhileLoading() {
     choose('Test Wall');
     await sleep(400);
     check('#58 the location stays as chosen', picker().value === 'Test Wall', picker().value);
-    byText('button', 'Start Climbing Session').click();
+    byText('button', 'Begin Expedition').click();
     await until(() => $('.session__location select option:checked')?.value);
     check('#58 the new session starts there', $('.session__location select').value === 'Test Wall', $('.session__location select').value);
 }

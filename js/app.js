@@ -13,8 +13,10 @@ import {
     isHangExercise, MAX_HANG, READY_CHOICES, secondsLeft, secondsHeld, setNoun,
 } from './logic/steppers.js';
 import { appendPage } from './logic/months.js';
+import { earned, mayBeHardest, achievement } from './logic/achievements.js';
 import { typingIn } from './dom.js';
 import { showStatus } from './components/status.js';
+import { showAchievement } from './components/achievement.js';
 import { showSeconds } from './components/hang-timer.js';
 import { showClock } from './components/session-clock.js';
 import { clockRunning, startClock, clockTotal, lastRepAt, seconds } from './logic/session-clock.js';
@@ -350,7 +352,7 @@ function changedSince(sent) {
  * saving. Then the session stays open, so the change can be saved too.
  */
 function finishSave(sent, stillEditing = false) {
-    const done = sent.isNew ? 'Session logged' : 'Session saved';
+    const done = sent.isNew ? 'Log entry recorded' : 'Log entry updated';
     const stay = onSession(sent.key) && (changedSince(sent) || stillEditing);
     showStatus(stay ? `${done}, but not the changes you made while it was saving` : done);
     if (!onSession(sent.key)) return;
@@ -1179,6 +1181,16 @@ function patchSessionClimbs(sessionId, change) {
     }
 }
 
+/** Shows the pop-up for what a saved climb earned. An extra, so a failed check is left out quietly. */
+async function celebrate(climb, before) {
+    let isHardest = false;
+    if (mayBeHardest(climb, before)) {
+        isHardest = await db.isHardestSend(climb).catch(() => false);
+    }
+    const won = achievement(earned(climb, before, isHardest), climb, Math.floor(Math.random() * 3));
+    if (won && state.get().user) showAchievement(won);
+}
+
 const addClimbActions = {
     retry() {
         const f = state.get().addClimb;
@@ -1217,6 +1229,7 @@ const addClimbActions = {
             patchSessionClimbs(saved.sessionId, list => (editing
                 ? list.map(c => (c.climbId === saved.climbId ? saved : c)) : [...list, saved]));
             finishClimb(f, saved);
+            celebrate(saved, editing ? f.original : null);
         } catch (err) {
             if (onClimbForm(f.key)) updateForm({ saving: false });
             handleDbError(err);

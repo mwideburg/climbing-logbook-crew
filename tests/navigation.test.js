@@ -6,7 +6,7 @@
 import { check, eq, sleep, until, $, $$, byText, finish } from './helpers.js';
 
 const db = window.__db;
-const START_CLIMBING = 'Start Climbing Session', START_TRAINING = 'Start Training Session';
+const START_CLIMBING = 'Begin Expedition', START_TRAINING = 'Begin Holodeck Training';
 
 let asked = [];
 let answer = true;   // what the user taps when asked
@@ -93,7 +93,7 @@ async function openAddClimb() {
 /** Opens the top session in All Sessions, from Home. */
 async function openFromList() {
     await home();
-    byText('button', 'View All Sessions').click();
+    byText('button', 'View Full Log').click();
     await until(onList);
     $$('.session-row')[0].click();
     await until(() => /#\/session\//.test(location.hash) && saveBtn() && $('.rating'));
@@ -515,7 +515,7 @@ async function duringOther() {
     await go(-1);
     await until(onHome);
     window.__release();
-    await until(() => /Session saved/.test(lastStatus()));
+    await until(() => /Log entry (recorded|updated)/.test(lastStatus()));
     await settle();
     check('#50 Back during a save: stays on Home, and it’s saved', onHome() && row(id).rating === want, location.hash);
 

@@ -57,7 +57,7 @@ async function messages() {
     checkMessage('Edit Climb');
 
     // Without a bottom bar, it stays at the bottom.
-    await go('#/', () => byText('button', 'Start Climbing Session'));
+    await go('#/', () => byText('button', 'Begin Expedition'));
     status.showStatus('Session saved');
     const gap = document.documentElement.clientHeight - $('.status__msg').getBoundingClientRect().bottom;
     check('#79 Home: the message is at the bottom', $$('.bottom-bar').length === 0 && Math.round(gap) === 20, `${gap}px`);
@@ -65,7 +65,7 @@ async function messages() {
 
 finish(async () => {
     window.confirm = () => true;
-    await until(() => byText('button', 'Start Climbing Session'));
+    await until(() => byText('button', 'Begin Expedition'));
     await trainingDates();
     await messages();
 });

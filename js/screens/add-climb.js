@@ -28,7 +28,7 @@ export function render(container, data, actions) {
     if (f.loading || f.notFound || f.loadError) {
         show(container, header, h('div', { class: 'screen__body' },
             f.loadError ? loadError(f.loadError, actions.retry)
-                : h('p', { class: 'empty' }, f.loading ? 'Loading…' : 'This climb doesn’t exist any more.')));
+                : h('p', { class: 'empty' }, f.loading ? 'Scanning…' : 'This climb doesn’t exist any more.')));
         return;
     }
 

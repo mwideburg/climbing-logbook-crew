@@ -36,13 +36,13 @@ async function hold(start) {
 
 async function home() {
     location.hash = '#/';
-    await until(() => byText('button', 'View All Sessions'));
+    await until(() => byText('button', 'View Full Log'));
     await sleep(50);   // let Home's own queries finish
 }
 /** All Sessions, showing the first 50 climbing sessions. */
 async function openList() {
     await home();
-    byText('button', 'View All Sessions').click();
+    byText('button', 'View Full Log').click();
     await until(() => $('.sessions__filter[data-filter="climbing"]'));
     $('.sessions__filter[data-filter="climbing"]').click();
     await until(() => filterOn() === 'climbing' && names().length === 50);
@@ -171,7 +171,7 @@ async function lateSave() {
     release();
     await until(() => names()[0] === id);
     eq('#89 save: the list shows the new date', names(), stored(50));
-    check('#89 save: says Session saved', /Session saved/.test(lastStatus()), lastStatus());
+    check('#89 save: says Session saved', /Log entry (recorded|updated)/.test(lastStatus()), lastStatus());
 
     // A delete.
     id = names()[5];

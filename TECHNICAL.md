@@ -219,6 +219,10 @@ Every state change redraws the current screen. Replacing the text box someone is
 
 `showStatus()` shows a message at the bottom of the screen for 5 seconds. On screens with a bottom bar, a `:has(.bottom-bar)` rule in `css/components.css` moves it above the bar, so it doesn't cover the Save button. The rule adds up the bar's size, so update it if the bar changes.
 
+### Achievements
+
+After a climb is saved, `celebrate()` in `app.js` shows a pop-up for a flash, a sent project or a new hardest grade. The rules and the messages are in `js/logic/achievements.js`. The hardest-grade check is one extra query, made only for a new send; if it fails, that part is left out without an error.
+
 ### "Couldn't load the app"
 
 If `app.js` or any file it imports can't be downloaded, none of the app's code runs. `index.html` handles this itself: the `onerror` on the `app.js` script tag calls `loadFailed()`, which shows "Couldn't load the app" and a Reload button. It has to stay an ordinary script in `index.html`, not move into a module.

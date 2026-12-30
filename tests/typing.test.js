@@ -23,7 +23,7 @@ function type(el, text) {
 }
 async function home() {
     location.hash = '#/';
-    await until(() => byText('button', 'Start Climbing Session'));
+    await until(() => byText('button', 'Begin Expedition'));
     await sleep(50);   // let Home's own queries finish
     clear();
 }
@@ -60,7 +60,7 @@ async function typeThrough(what, id, update, happened, words = ['one two', 'X', 
 async function lists() {
     // Training Notes while the exercises arrive.
     await home();
-    let release = await hold(() => byText('button', 'Start Training Session').click());
+    let release = await hold(() => byText('button', 'Begin Holodeck Training').click());
     await until(() => $('#training-notes'));
     let want = await typeThrough('exercises arrive', '#training-notes', release, () => !$('.training__add select').disabled);
     saveBtn().click();
@@ -90,7 +90,7 @@ async function lists() {
 
 async function weights() {
     await home();
-    byText('button', 'Start Training Session').click();
+    byText('button', 'Begin Holodeck Training').click();
     await until(() => $('.training__add select:not([disabled])'));
 
     // The weight while "Last:" arrives.

@@ -35,7 +35,7 @@ function type(el, text) {
 
 async function home() {
     location.hash = '#/';
-    await until(() => byText('button', 'Start Training Session'));
+    await until(() => byText('button', 'Begin Holodeck Training'));
     await sleep(50);   // let Home's own queries finish
     clear();
 }
@@ -74,7 +74,7 @@ async function addExercise(name) {
 }
 async function newTraining(name) {
     await home();
-    byText('button', 'Start Training Session').click();
+    byText('button', 'Begin Holodeck Training').click();
     await until(() => location.hash === '#/training/new' && $('.training__add select:not([disabled])'));
     await addExercise(name);
 }
@@ -141,7 +141,7 @@ async function hangboard() {
     // Timed: 10 seconds to get ready, then the hang; stopping it asks how it went.
     const count = () => Number($('#hang-count')?.textContent);
     byText('button', 'Start Hang').click();
-    eq('hang timer: starts with 10 seconds to get ready', [$('.hang__phase').textContent, count()], ['Get ready', 10]);
+    eq('hang timer: starts with 10 seconds to get ready', [$('.hang__phase').textContent, count()], ['Stand By', 10]);
     byText('.hang button', 'Cancel').click();
     check('hang timer: Cancel logs nothing', !$('.hang') && setsOf(id).length === 1);
     eq('hangboard clock: Cancel puts it back', $('.clock').textContent, 'Session0:00');
@@ -201,7 +201,7 @@ async function hangboard() {
     await save();
     check('hangboard clock: Save Session stores the total', row(id).hangboard_seconds >= 30, String(row(id).hangboard_seconds));
     await home();
-    check('hangboard clock: the lists show it', $$('.session-row__name').some(el => /^Training · (<1|1) min$/.test(el.textContent)));
+    check('hangboard clock: the lists show it', $$('.session-row__name').some(el => /^Holodeck Training · (<1|1) min$/.test(el.textContent)));
     const was = row(id).hangboard_seconds;
     await open(id);
     check('hangboard clock: over once saved', !$('.clock'));

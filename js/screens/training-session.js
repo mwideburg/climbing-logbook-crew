@@ -54,7 +54,7 @@ const CHEVRON = 'M6 9l6 6 6-6';
 
 export function render(container, data, actions) {
     const s = data.session;
-    const header = topbar({ title: 'Training Session', onBack: actions.back });
+    const header = topbar({ title: 'Holodeck Training', onBack: actions.back });
 
     if (s.loading || s.loadError || s.notFound) {
         show(container, header, h('div', { class: 'screen__body' }, loadingMessage(s, actions)));
@@ -95,7 +95,7 @@ export function render(container, data, actions) {
             h('button', {
                 type: 'button', class: 'btn btn--primary btn--bar',
                 disabled: busy || s.deletingSession, onClick: actions.save,
-            }, s.saving ? 'Saving…' : (s.startedHere ? 'Save Session' : 'Save Changes'))),
+            }, s.saving ? 'Saving…' : (s.startedHere ? 'Save to Log' : 'Save Changes'))),
         ...(s.confirmingSessionDelete ? [confirmSheet({
             title: 'Delete this session?',
             ...sessionDeletePrompt(s, s.sets.length, data.today),
@@ -123,7 +123,7 @@ export function render(container, data, actions) {
 }
 
 function loadingMessage(s, actions) {
-    if (s.loading) return h('p', { class: 'empty' }, 'Loading…');
+    if (s.loading) return h('p', { class: 'empty' }, 'Scanning…');
     if (s.notFound) return h('p', { class: 'empty' }, 'This session doesn’t exist any more.');
     return h('div', { class: 'session__load-error' },
         h('p', { class: 'error-text' }, s.loadError),

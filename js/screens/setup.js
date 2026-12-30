@@ -14,7 +14,7 @@ const TEXT = {
 
 export function render(container, data) {
     container.replaceChildren(
-        topbar({ title: 'My Logbook' }),
+        topbar({ title: 'Captain’s Log' }),
         h('div', { class: 'screen__body' },
             h('div', { class: 'load-error' },
                 h('p', { class: 'error-text', role: 'alert' }, TEXT[data.problem]))),
