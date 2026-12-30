@@ -14,6 +14,7 @@
 // Columns not listed here (updated_at) are never read or written.
 
 import { isGrade } from './logic/grades.js';
+import { BOARDS, EFFORTS, HOLD_TYPES, MAX_ANGLE } from './logic/climb-rules.js';
 import { MAX_REPS, MAX_WEIGHT, MIN_EDGE, MAX_EDGE, MAX_HANG, isHangExercise } from './logic/steppers.js';
 
 export const SEND_STATUSES = ['Flash', 'Send', 'Attempt', 'Gave Up'];
@@ -41,14 +42,32 @@ export const CLIMB_FIELDS = [
     { prop: 'sessionId',   col: 'session_id',   required: true, requiredMsg: 'The climb has no session' },
     { prop: 'grade',       col: 'grade',        required: true, requiredMsg: 'Choose a grade',
       valid: isGrade, invalidMsg: 'Grade must be V0–V15' },
-    { prop: 'boulderName', col: 'boulder_name', required: true, requiredMsg: 'The climb has no name' },
+    { prop: 'boulderName', col: 'boulder_name', required: true, requiredMsg: 'The climb has no name',
+      valid: (v, c) => !c.board || !/^Unnamed( V\d+)?$/.test(v), invalidMsg: 'Enter the name of the board climb' },
+    { prop: 'tagColor',    col: 'tag_color' },
+    { prop: 'gradeEstimated', col: 'grade_estimated' },
+    { prop: 'gradeLow',    col: 'grade_low',    writable: false },   // the database works these out
+    { prop: 'gradeHigh',   col: 'grade_high',   writable: false },
+    { prop: 'board',       col: 'board',
+      valid: v => BOARDS.includes(v), invalidMsg: 'Unknown board' },
+    { prop: 'boardAngle',  col: 'board_angle',  required: c => !!c.board, requiredMsg: 'Choose the board’s angle',
+      valid: v => Number.isInteger(v) && v >= 0 && v <= MAX_ANGLE, invalidMsg: `Angle must be 0–${MAX_ANGLE}` },
     { prop: 'sendStatus',  col: 'send_status',  required: true, requiredMsg: 'Choose a send status',
       valid: v => SEND_STATUSES.includes(v), invalidMsg: 'Unknown send status' },
     { prop: 'attempts',    col: 'attempts',     required: true, requiredMsg: 'Enter the attempts',
       valid: v => Number.isInteger(v) && v >= 1 && v <= 999, invalidMsg: 'Attempts must be 1 or more' },
+    { prop: 'effort',      col: 'effort',
+      valid: v => EFFORTS.includes(v), invalidMsg: 'Unknown effort' },
+    { prop: 'isRepeat',    col: 'is_repeat' },
+    { prop: 'sessionsTaken', col: 'sessions_taken',
+      valid: v => Number.isInteger(v) && v >= 1 && v <= 999, invalidMsg: 'Sessions must be 1–999' },
+    { prop: 'holdTypes',   col: 'hold_types',
+      valid: v => v.every(x => HOLD_TYPES.includes(x)), invalidMsg: 'Unknown hold type' },
     { prop: 'isProject',   col: 'is_project' },
     { prop: 'performanceHighlight', col: 'performance_highlight' },
     { prop: 'notes',       col: 'notes' },
+    { prop: 'said',        col: 'said',         writable: false },   // from voice logging
+    { prop: 'loggedBy',    col: 'logged_by',    writable: false },
     { prop: 'createdAt',   col: 'created_at',   writable: false },
 ];
 
@@ -79,7 +98,7 @@ export const TRAINING_FIELDS = [
     { prop: 'createdAt',   col: 'created_at',   writable: false },
 ];
 
-const isEmpty = v => v === null || v === undefined || v === '';
+const isEmpty = v => v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length);
 
 /** The first problem with obj as a message, or null when it can be saved. */
 export function validate(fields, obj) {

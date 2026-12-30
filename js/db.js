@@ -168,6 +168,25 @@ export async function signOut() {
     }
 }
 
+// ---- Letting a connector in (VOICE.md) ----
+
+/** Who is asking for access: { name, redirectUrl }, or { done: url } when it was already approved. */
+export async function getApproval(id) {
+    const { data, error } = await sb.auth.oauth.getAuthorizationDetails(id);
+    if (error) fail(error, 'Couldn’t load the request');
+    if (!data.authorization_id) return { done: data.redirect_url };
+    return { name: data.client.name, redirectUrl: data.redirect_uri || data.redirect_url || '' };
+}
+
+/** Allows or refuses the request; returns the address to go back to. */
+export async function answerApproval(id, allow) {
+    const options = { skipBrowserRedirect: true };
+    const { data, error } = allow
+        ? await sb.auth.oauth.approveAuthorization(id, options) : await sb.auth.oauth.denyAuthorization(id, options);
+    if (error) fail(error, 'Couldn’t answer the request');
+    return data.redirect_url;
+}
+
 // ---- Reads ----
 
 /** Active location names, A-Z. */
@@ -177,6 +196,13 @@ export async function getLocations() {
         .eq('active', true)
         .order('name'));
     return data.map(r => r.name);
+}
+
+/** Every gym's color tags, easiest first: { location, color, low, high, countsAs }. */
+export async function getTags() {
+    const data = await run('Failed to load the color tags', sb.from('tag_colors').select('location, color, low, high, counts_as'));
+    const grade = (t) => Number(t.countsAs.slice(1));
+    return data.map(({ counts_as: countsAs, ...tag }) => ({ ...tag, countsAs })).sort((a, b) => grade(a) - grade(b));
 }
 
 /** The most recent sessions of both types, newest first. */

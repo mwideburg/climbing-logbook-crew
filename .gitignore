@@ -7,3 +7,4 @@ exports/
 .env*
 __pycache__/
 nul
+node_modules/

@@ -59,7 +59,9 @@ This login is what you'll use in the app. It's separate from your Supabase accou
 1. In your fork on GitHub, open [setup.sql](setup.sql) and click the **Copy raw file** button.
 2. In Supabase, click **SQL Editor**, paste, and click **Run**. If Supabase asks you to confirm the query, confirm it. The script doesn't delete anything.
 
-**Check:** the result says **Setup complete**. In **Table Editor** you see five tables, and `locations` has Gym 1 and Gym 2.
+3. Do the same with [add-voice-logging.sql](add-voice-logging.sql). The app needs it, even if you never use voice logging.
+
+**Check:** the results say **Setup complete** and **Voice logging is ready**. In **Table Editor** you see six tables, and `locations` has Gym 1 and Gym 2.
 
 **If it fails:** the message says why.
 

@@ -108,3 +108,12 @@
 .training__add-text { display: inline-flex; align-items: center; gap: 6px; }
 .training__end { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
 .training__notes { min-height: 120px; }
+
+.add-climb__where { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 12px; }
+.add-climb__said { font-size: 15px; font-style: italic; color: var(--muted); overflow-wrap: anywhere; }
+
+/* ---- A connector asking for access ---- */
+.approve__who { font-size: 21px; font-weight: 600; overflow-wrap: anywhere; }
+.approve__site { font-size: 18px; color: var(--gold); }
+.approve__list { display: flex; flex-direction: column; gap: 8px; }
+.approve__list .section-title:not(:first-child) { margin-top: 12px; }

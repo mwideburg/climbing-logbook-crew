@@ -18,7 +18,7 @@
 // Like the real one, a query without a sign-in is still sent, as a visitor: it
 // finds no rows and reports no error. __queries marks those with visitor: true.
 
-const KEYS = { sessions: 'session_id', climbs: 'climb_id', training: 'training_id', locations: 'name', exercises: 'name' };
+const KEYS = { sessions: 'session_id', climbs: 'climb_id', training: 'training_id', locations: 'name', exercises: 'name', tag_colors: 'color' };
 const db = {};
 for (const t of Object.keys(KEYS)) db[t] = structuredClone((window.__seed || {})[t] || []);
 window.__db = db;
@@ -189,6 +189,18 @@ const auth = {
         removeSession();
         return { error: window.__signOutOffline ? authError('AuthRetryableFetchError', 'Failed to fetch') : null };
     },
+};
+// The OAuth server, for the approval screen. window.__approvals lists the answers given.
+window.__approvals = [];
+auth.oauth = {
+    async getAuthorizationDetails(id) {
+        if (id === 'gone') return { data: null, error: authError('AuthApiError', 'authorization not found') };
+        const site = id === 'stranger' ? 'https://example.com/cb' : 'https://claude.ai/api/mcp/auth_callback';
+        return { data: { authorization_id: id, redirect_uri: site, client: { id: 'c1', name: 'Claude' } }, error: null };
+    },
+    // An address the app refuses to open, so the test page stays where it is.
+    async approveAuthorization() { window.__approvals.push('approve'); return { data: { redirect_url: 'javascript:void 0' }, error: null }; },
+    async denyAuthorization() { window.__approvals.push('deny'); return { data: { redirect_url: 'javascript:void 0' }, error: null }; },
 };
 window.__auth = auth;
 

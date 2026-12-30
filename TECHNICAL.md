@@ -12,6 +12,7 @@ How My Logbook works and why, for whoever changes it next. [README.md](README.md
 - [File stamps and preloading](#file-stamps-and-preloading)
 - [Updating supabase-js](#updating-supabase-js)
 - [Tests and CI](#tests-and-ci)
+- [Voice logging](#voice-logging)
 - [AI access and backups](#ai-access-and-backups)
 
 ## Overview
@@ -324,6 +325,16 @@ window.__release();
 `.github/workflows/syntax-check.yml` runs on every push and pull request. One job checks the syntax of every file in `js/` and runs `python3 tools/stamp.py --check`. The other runs all the tests in Chrome.
 
 GitHub Pages publishes separately, so a failed check on `main` doesn't stop the site from updating. Make sure the checks pass before merging.
+
+## Voice logging
+
+[VOICE.md](VOICE.md) has the setup. A connector (`supabase/functions/logbook/index.ts`, an Edge Function) lets the user's AI log climbs.
+
+- **It has no keys.** Supabase Auth's OAuth server signs the AI in as the user, after the approval screen (`js/screens/approve.js`), which the app shows when it's opened with `?authorization_id=`.
+- **The database is the limit, not the connector.** OAuth sign-ins carry a `client_id`. Restrictive policies refuse those every insert, update and delete, so they can only write through `voice_log_climb` and `voice_fix_climb`.
+- **The rules are in the database.** Check constraints apply to the app and the connector alike. `js/logic/climb-rules.js` repeats them for the form; change both.
+- **Grades from a color tag** are worked out by the `set_tag_grade` trigger, from the gym's rows in `tag_colors`.
+- **After changing `add-voice-logging.sql` or the connector,** run [tests/voice](tests/voice/README.md).
 
 ## AI access and backups
 
