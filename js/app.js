@@ -28,6 +28,8 @@ import * as climbingScreen from './screens/climbing-session.js';
 import * as addClimbScreen from './screens/add-climb.js';
 import * as trainingScreen from './screens/training-session.js';
 import * as sessionsScreen from './screens/sessions.js';
+import * as approveScreen from './screens/approve.js';
+import { withRules } from './logic/climb-rules.js';
 
 const root = document.getElementById('app');
 
@@ -48,6 +50,11 @@ function render(s) {
         loginScreen.render(root,
             { email: s.loginEmail, error: s.loginError, busy: s.signingIn },
             { signIn });
+        return;
+    }
+
+    if (s.approval) {
+        approveScreen.render(root, { approval: s.approval }, approvalActions);
         return;
     }
 
@@ -80,7 +87,7 @@ function render(s) {
             break;
         case 'addClimb':
         case 'editClimb':
-            if (s.addClimb) addClimbScreen.render(root, { form: s.addClimb }, addClimbActions);
+            if (s.addClimb) addClimbScreen.render(root, { form: s.addClimb, tags: gymTags() }, addClimbActions);
             break;
     }
 }
@@ -166,6 +173,42 @@ async function reconnect() {
         state.set({ connecting: false });
     }
 }
+
+// ---- A connector asking for access ----
+
+function patchApproval(patch) {
+    state.set({ approval: { ...state.get().approval, ...patch } });
+}
+
+/** Goes back to whoever asked. Only to a website, or a program on this computer. */
+function goBackTo(url) {
+    const { protocol, hostname } = new URL(url, location.href);
+    if (protocol === 'https:' || (protocol === 'http:' && ['localhost', '127.0.0.1'].includes(hostname))) location.assign(url);
+    else patchApproval({ busy: false, error: 'The request has an address that can’t be opened.' });
+}
+
+async function loadApproval() {
+    patchApproval({ loading: true, error: null });
+    try {
+        const { done, ...who } = await db.getApproval(state.get().approval.id);
+        if (done) goBackTo(done);
+        else patchApproval({ ...who, loading: false });
+    } catch (err) {
+        patchApproval({ loading: false, error: err.message });
+    }
+}
+
+const approvalActions = {
+    retry: () => loadApproval(),
+    async answer(allow) {
+        patchApproval({ busy: true });
+        try {
+            goBackTo(await db.answerApproval(state.get().approval.id, allow));
+        } catch (err) {
+            patchApproval({ busy: false, error: err.message });
+        }
+    },
+};
 
 // ---- Home ----
 
@@ -1071,6 +1114,8 @@ const trainingActions = {
 const BLANK_CLIMB = {
     grade: '', boulderName: '', sendStatus: '', attempts: 1,
     isProject: false, performanceHighlight: false, notes: '',
+    tagColor: '', gradeEstimated: false, board: '', boardAngle: null,
+    effort: '', isRepeat: false, sessionsTaken: null, holdTypes: [],
 };
 
 /**
@@ -1087,6 +1132,14 @@ function climbValues(climb) {
         isProject: !!climb.isProject,
         performanceHighlight: !!climb.performanceHighlight,
         notes: climb.notes || '',
+        tagColor: climb.tagColor || '',
+        gradeEstimated: !!climb.gradeEstimated,
+        board: climb.board || '',
+        boardAngle: climb.boardAngle ?? null,
+        effort: climb.effort || '',
+        isRepeat: !!climb.isRepeat,
+        sessionsTaken: climb.sessionsTaken ?? null,
+        holdTypes: climb.holdTypes || [],
     };
 }
 
@@ -1101,6 +1154,7 @@ function climbForm(sessionId, climb) {
         climbId: climb ? climb.climbId : null,
         newClimbId: db.newId('C'),   // kept for as long as the form is open, so a retry can't add a second row
         ...values,
+        said: climb?.said || null,   // shown, never changed here
         original: { ...values },   // to tell whether anything changed
         loading: false, loadError: null, notFound: false,
         saving: false, confirmingDelete: false, deleting: false,
@@ -1121,6 +1175,7 @@ function onClimbForm(key) {
 function formChanged(f) {
     return Object.keys(BLANK_CLIMB).some(key => {
         const a = f[key], b = f.original[key];
+        if (Array.isArray(a)) return [...a].sort().join() !== [...b].sort().join();
         return typeof a === 'string' ? a.trim() !== b.trim() : a !== b;
     });
 }
@@ -1191,6 +1246,13 @@ async function celebrate(climb, before) {
     if (won && state.get().user) showAchievement(won);
 }
 
+/** The color tags of the gym of the climb being edited. */
+function gymTags() {
+    const { tags, climbing, addClimb: f } = state.get();
+    const gym = climbing?.sessionId === f?.sessionId ? climbing?.location : null;
+    return (tags || []).filter(t => t.location === gym);
+}
+
 const addClimbActions = {
     retry() {
         const f = state.get().addClimb;
@@ -1200,7 +1262,7 @@ const addClimbActions = {
         const { sessionId } = state.get().addClimb;
         if (mayLeave({ name: 'session', params: { sessionId } })) leaveClimbForm();
     },
-    set: (patch) => updateForm(patch),
+    set: (patch) => updateForm(withRules(state.get().addClimb, patch, gymTags())),
     setText: (patch) => updateForm(patch, { quiet: true }),
     async log() {
         const f = state.get().addClimb;
@@ -1216,6 +1278,14 @@ const addClimbActions = {
             isProject: f.isProject,
             performanceHighlight: f.performanceHighlight,
             notes: f.notes.trim() || null,
+            tagColor: f.tagColor || null,
+            gradeEstimated: f.gradeEstimated,
+            board: f.board || null,
+            boardAngle: f.boardAngle,
+            effort: f.effort || null,
+            isRepeat: f.isRepeat,
+            sessionsTaken: f.sessionsTaken,
+            holdTypes: f.holdTypes,
         };
         const problem = validate(CLIMB_FIELDS, climb);
         if (problem) {
@@ -1292,6 +1362,14 @@ async function loadLocations() {
         handleDbError(err);
         state.set({ locationsError: err.message });
     }
+}
+
+/** The gyms' color tags. Without them the form still works, so a failure only leaves out that field. */
+async function loadTags() {
+    if (state.get().tags !== null) return;
+    try {
+        state.set({ tags: await db.getTags() });
+    } catch { /* tried again the next time a climb is opened */ }
 }
 
 async function loadExercises() {
@@ -1383,8 +1461,12 @@ function loadFor(route) {
             if (s.climbing?.loading || s.climbing?.loadError) loadSession(route.params.sessionId);
             else loadLocations();
             break;
+        case 'addClimb':
+            loadTags();
+            break;
         case 'editClimb':
             if (s.addClimb?.loading || s.addClimb?.loadError) loadClimb(route.params.sessionId, route.params.climbId);
+            loadTags();
             break;
     }
 }
@@ -1415,6 +1497,9 @@ router.start((route) => {
 
 // ---- Startup ----
 
+const approvalId = new URLSearchParams(location.search).get('authorization_id');
+if (approvalId) state.set({ approval: { id: approvalId, loading: true, busy: false, error: null } });
+
 state.subscribe(render);
 state.subscribe(watchClosing);
 document.addEventListener('input', watchClosing);   // typed text is stored without telling subscribers
@@ -1434,7 +1519,8 @@ function onAuth({ user, cantConnect }) {
     state.set({ authReady: true, user, cantConnect });
     if (user && !wasSignedIn) {
         state.set({ loginError: null });
-        loadFor(state.get().route);
+        if (state.get().approval) loadApproval();
+        else loadFor(state.get().route);
     }
     if (!user && wasSignedIn) {
         // Forget what the last user saw. An open session and Add Climb form are
@@ -1442,7 +1528,7 @@ function onAuth({ user, cantConnect }) {
         // should bring back what was typed (Sign Out itself is only on Home,
         // where neither is open).
         listRequest++;   // an answer still on its way isn't stored
-        state.set({ locations: null, exercises: null, recentSessions: null, selectedLocation: '', homeError: null,
+        state.set({ locations: null, exercises: null, tags: null, recentSessions: null, selectedLocation: '', homeError: null,
                     sessionList: null });
     }
 }

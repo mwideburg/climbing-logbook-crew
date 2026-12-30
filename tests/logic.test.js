@@ -4,6 +4,8 @@ import { parse, href } from '../js/router.js';
 import { sessionDeletePrompt } from '../js/logic/format.js';
 import { clockText, totalText } from '../js/logic/session-clock.js';
 import { earned, mayBeHardest, achievement } from '../js/logic/achievements.js';
+import { withRules, gradeText, climbDetails } from '../js/logic/climb-rules.js';
+import { CLIMB_FIELDS, validate, toRow } from '../js/fields.js';
 import { eq, finish } from './helpers.js';
 
 finish(() => {
@@ -48,4 +50,28 @@ finish(() => {
     eq('achievement: nothing earned, no pop-up', achievement([], c('Send')), null);
     eq('achievement: names the grade', /V5/.test(achievement(['hardest'], c('Send'), 0).lines[0]), true);
     eq('achievement: an unnamed climb is "this one"', /this one/.test(achievement(['project'], c('Send', { boulderName: 'Unnamed V5' }), 0).lines[0]), true);
+
+    // What fits together in a climb
+    const tags = [{ color: 'orange', low: 'V4', high: 'V6', countsAs: 'V5' }];
+    const blank = { grade: '', sendStatus: '', attempts: 1, tagColor: '', gradeEstimated: false, board: '', boardAngle: null, isRepeat: false };
+    const pick = (f, ...keys) => keys.map(k => f[k]);
+    const orange = withRules(blank, { tagColor: 'orange' }, tags);
+    eq('rules: a tag gives its grade, as an estimate', pick(orange, 'grade', 'gradeEstimated'), ['V5', true]);
+    eq('rules: a chosen grade is exact, and the tag stays', pick(withRules(orange, { grade: 'V6' }, tags), 'grade', 'gradeEstimated', 'tagColor'), ['V6', false, 'orange']);
+    eq('rules: a tag doesn’t replace a chosen grade', pick(withRules({ ...blank, grade: 'V4' }, { tagColor: 'orange' }, tags), 'grade', 'gradeEstimated'), ['V4', false]);
+    eq('rules: without the tag, its grade goes too', pick(withRules(orange, { tagColor: '' }, tags), 'grade', 'gradeEstimated'), ['', false]);
+    eq('rules: a board climb has no tag', pick(withRules(orange, { board: 'Kilter' }, tags), 'board', 'tagColor', 'grade'), ['Kilter', '', '']);
+    eq('rules: no board, no angle', withRules({ ...blank, board: 'Kilter', boardAngle: 20 }, { board: '' }).boardAngle, null);
+    eq('rules: a flash is 1 attempt and no repeat', pick(withRules({ ...blank, attempts: 4, isRepeat: true }, { sendStatus: 'Flash' }), 'attempts', 'isRepeat'), [1, false]);
+    eq('rules: a second attempt makes a flash a send', withRules({ ...blank, sendStatus: 'Flash' }, { attempts: 2 }).sendStatus, 'Send');
+    eq('rules: so does a repeat', withRules({ ...blank, sendStatus: 'Flash' }, { isRepeat: true }).sendStatus, 'Send');
+    const row = { climbId: 'C', sessionId: 'S', grade: 'V3', boulderName: 'End of All Sorrows', sendStatus: 'Send', attempts: 3, board: 'Tension', boardAngle: 40, holdTypes: [] };
+    eq('a board climb can be saved', validate(CLIMB_FIELDS, row), null);
+    eq('but not without its angle', validate(CLIMB_FIELDS, { ...row, boardAngle: null }), 'Choose the board’s angle');
+    eq('or its name', validate(CLIMB_FIELDS, { ...row, boulderName: 'Unnamed V3' }), 'Enter the name of the board climb');
+    eq('no holds are saved as empty', toRow(CLIMB_FIELDS, row).hold_types, null);
+    eq('grades in lists', [gradeText({ grade: 'V5', gradeEstimated: true }), gradeText({ grade: 'V5' }), gradeText({})], ['~V5', 'V5', '–']);
+    eq('details in lists', climbDetails({ ...row, effort: 'Hard', isRepeat: true, holdTypes: ['crimp'] }), 'Tension 40° · Hard · Repeat · crimp');
+    eq('nothing to add', climbDetails({ grade: 'V3', holdTypes: null }), '');
+    eq('achievement: a repeat earns nothing', earned(c('Send', { isRepeat: true, isProject: true }), null, true), []);
 });

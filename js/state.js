@@ -38,10 +38,15 @@ let state = {
     climbing: null,
     // Add Climb / Edit Climb form: { key, sessionId, climbId (null = new),
     //   newClimbId (the ID a new climb gets), grade, boulderName, sendStatus,
-    //   attempts, isProject, performanceHighlight, notes, original, loading,
+    //   attempts, isProject, performanceHighlight, notes, tagColor, gradeEstimated,
+    //   board, boardAngle, effort, isRepeat, sessionsTaken, holdTypes, original, loading,
     //   loadError, notFound, saving, confirmingDelete, deleting,
     //   leaving (being closed) }.
     addClimb: null,
+    tags: null,                // every gym's color tags (db.getTags); null = not loaded yet
+
+    // A connector asking for access: { id, name, redirectUrl, loading, busy, error }. null = none.
+    approval: null,
 
     // Training session screen. { key, sessionId, sessionType, isNew, date,
     //   savedDate (the date its sets are on; null = not saved, or moving them

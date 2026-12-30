@@ -12,7 +12,7 @@ const sent = (climb) => climb?.sendStatus === 'Flash' || climb?.sendStatus === '
  * isHardest: no other send in the logbook is this hard or harder.
  */
 export function earned(climb, before, isHardest) {
-    if (!sent(climb)) return [];
+    if (!sent(climb) || climb.isRepeat) return [];
     const flash = climb.sendStatus === 'Flash' && before?.sendStatus !== 'Flash';
     const project = climb.isProject && !(before?.isProject && sent(before));
     const hardest = isHardest && !(sent(before) && before.grade === climb.grade);
@@ -21,7 +21,7 @@ export function earned(climb, before, isHardest) {
 
 /** True when a save could be a new hardest grade, so it's worth asking the database. */
 export const mayBeHardest = (climb, before) =>
-    sent(climb) && !(sent(before) && before.grade === climb.grade);
+    sent(climb) && !climb.isRepeat && !(sent(before) && before.grade === climb.grade);
 
 const TITLES = { hardest: 'New Hardest Grade', project: 'Project Sent', flash: 'Flash' };
 

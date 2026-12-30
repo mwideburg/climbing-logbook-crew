@@ -3,6 +3,7 @@
 // Tapping the row opens the climb for editing.
 
 import { h } from '../dom.js';
+import { climbDetails, gradeText } from '../logic/climb-rules.js';
 
 const TAG_CLASS = {
     Project: 'tag--project',
@@ -14,12 +15,17 @@ const TAG_CLASS = {
 
 /** onOpen(climbId) */
 export function climbRow(climb, onOpen) {
+    const details = climbDetails(climb);
     const tag = climb.isProject ? 'Project' : climb.sendStatus;
     return h('button', { type: 'button', class: 'climb-row', onClick: () => onOpen(climb.climbId) },
-        h('span', { class: 'climb-row__name' }, climb.boulderName),
+        h('span', { class: 'climb-row__text' },
+            h('span', { class: 'climb-row__name' }, climb.boulderName),
+            (details || climb.tagColor) && h('span', { class: 'climb-row__details' },
+                climb.tagColor && h('span', { class: ['color-tag', `color-tag--${climb.tagColor}`] }, climb.tagColor),
+                details)),
         tag && h('span', { class: ['tag', TAG_CLASS[tag] || 'tag--plain'] }, tag),
         climb.attempts && h('span', { class: 'climb-row__attempts mono', 'aria-label': `${climb.attempts} attempts` },
             `×${climb.attempts}`),
-        h('span', { class: 'climb-row__grade mono' }, climb.grade || '–'),
+        h('span', { class: 'climb-row__grade mono' }, gradeText(climb)),
     );
 }

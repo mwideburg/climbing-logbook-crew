@@ -578,8 +578,34 @@
 .achievement__body { display: flex; flex-direction: column; gap: 8px; padding: 14px 20px 12px; font-size: 17px; }
 .achievement__hint { font-size: 14px; color: var(--subtle); }
 
+/* ---- Climb details, color tags and chips ---- */
+.climb-row { padding-top: 8px; padding-bottom: 8px; }
+.climb-row__text { flex-grow: 1; min-width: 0; display: flex; flex-direction: column; }
+.climb-row__details { font-size: 14px; color: var(--muted); }
+.color-tag {
+    display: inline-block; margin-right: 6px; padding: 0 8px; border-radius: 4px; background: var(--border); color: var(--ink);
+    font-family: var(--font-console); font-size: 14px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
+}
+.color-tag--green { background: #6fbf73; color: #000; }
+.color-tag--yellow { background: #ffe14d; color: #000; }
+.color-tag--orange { background: #ff8c1a; color: #000; }
+.color-tag--red { background: #e5483b; color: #000; }
+.color-tag--purple { background: #b58cf0; color: #000; }
+.color-tag--blue { background: #6aa8ff; color: #000; }
+.color-tag--black { background: #000; color: #fff; outline: 1px solid var(--border-input); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip {
+    min-height: 44px; padding: 0 14px; border: 0; border-radius: 999px; background: #40301c; color: var(--gold);
+    font-family: var(--font-console); font-size: 16px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em;
+}
+.chip--on { background: var(--frame); color: var(--on-color); }
+
 /* ---- Very small phones ---- */
 @media (max-width: 359px) {
+    .segmented__btn { font-size: 16px; letter-spacing: 0; }
+    .stepper.card { padding-left: 12px; }
+    .stepper.card .stepper__btn { width: 50px; }
     .stepper--column .stepper__btn { width: 52px; }
     .stepper--column .stepper__controls { gap: 4px; }
     .home__start .btn { font-size: 19px; padding: 0 20px; }
