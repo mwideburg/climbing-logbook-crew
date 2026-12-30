@@ -7,7 +7,8 @@
 // screen: replacing the Stop button under a finger would lose the tap.
 
 import { h } from '../dom.js';
-import { stepper } from './stepper.js';
+import { wheel } from './wheel.js';
+import { heldTimes } from '../logic/steppers.js';
 
 const COUNT_ID = 'hang-count';
 
@@ -40,10 +41,7 @@ function askPanel(timer, busy, summary, actions) {
         h('div', { class: 'sheet__panel', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'hang-title' },
             h('h2', { id: 'hang-title', class: 'sheet__title' }, 'How did it go?'),
             h('p', { class: 'hang__goal mono' }, summary),
-            stepper({
-                label: 'Seconds held', noun: 'seconds held', value: timer.held, min: 0, max: timer.goal,
-                onChange: actions.setHeld,
-            }),
+            wheel({ label: 'Seconds held', value: timer.held, values: heldTimes(timer.goal), onPick: actions.setHeld }),
             h('div', { class: 'hang__result' },
                 h('button', { type: 'button', class: 'btn btn--outline-danger', disabled: busy, onClick: () => actions.finishHang(false) }, 'Failed'),
                 h('button', { type: 'button', class: 'btn btn--primary', disabled: busy, onClick: () => actions.finishHang(true) }, 'Completed'),

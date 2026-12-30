@@ -68,7 +68,8 @@
 .training__last { margin-top: -10px; font-size: 15px; color: var(--muted); }
 .training__sets { display: flex; flex-direction: column; margin-top: -4px; border-bottom: 1px solid #f1f5f9; }
 .training__steppers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; justify-items: center; }
-.training__steppers--hang > :first-child { grid-column: 1 / -1; }
+.training__ready { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 16px; }
+.training__ready .segmented__btn { height: 44px; }
 .training__entry { display: flex; flex-direction: column; gap: 16px; }
 .training__log { height: 64px; font-size: 19px; }
 .training__row {

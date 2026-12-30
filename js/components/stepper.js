@@ -32,7 +32,7 @@ export function stepper({
     const valueEl = input
         ? h('input', {
             id: input.id, class: 'stepper__value stepper__input mono', type: 'text',
-            inputmode: input.mode || 'decimal', autocomplete: 'off', value: value ?? '',
+            inputmode: 'decimal', autocomplete: 'off', value: value ?? '',
             'aria-label': input.label || label,
             onInput: (e) => {
                 input.onInput(e.target.value);

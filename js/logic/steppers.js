@@ -16,19 +16,21 @@ export const MAX_EDGE = 30;
 export const MAX_HANG = 30;     // seconds
 export const DEFAULT_EDGE = 20;
 export const DEFAULT_HANG = 10;
-export const READY_SECONDS = 10;   // the count before a timed hang
+export const READY_CHOICES = [5, 10];   // seconds to get ready before a timed hang
+
+const range = (from, to, step = 1) => Array.from({ length: Math.floor((to - from) / step) + 1 }, (_, i) => from + i * step);
+
+// What the hangboard's wheels offer.
+export const HANG_WEIGHTS = range(-150, 250);   // lb; negative = taken off
+export const EDGES = range(5, MAX_EDGE, 5);
+export const HANG_TIMES = range(0, MAX_HANG);
+export const heldTimes = (goal) => range(0, goal);
 
 /**
  * Exercises with "hangboard" in the name record weight added (or taken off, as a
  * negative number), edge size and hang time, and no reps.
  */
 export const isHangExercise = (name) => /hangboard/i.test(name || '');
-
-/** An edge or hang time after a +/- tap, kept within min..max. From blank, starts at `start`. */
-export function stepWithin(value, delta, min, max, start) {
-    if (value === null || value === undefined) return start;
-    return Math.min(max, Math.max(min, value + delta));
-}
 
 /** '20 mm · 10 s', or '20 mm · 7/10 s' for a failed hang. '–' for a value that wasn't recorded. */
 export function hangText(set) {
@@ -81,11 +83,11 @@ export function parseWeight(text, signed = false) {
     return Math.abs(n) <= MAX_WEIGHT ? n : NaN;
 }
 
-/** Weight text after a +/- tap: 1 lb steps, never below 0 unless `signed`. Blank (or unreadable) starts at 0. */
-export function stepWeight(text, delta, signed = false) {
-    const n = parseWeight(text, signed);
+/** Weight text after a +/- tap: 1 lb steps, never below 0. Blank (or unreadable) starts at 0. */
+export function stepWeight(text, delta) {
+    const n = parseWeight(text);
     const base = Number.isFinite(n) ? n : 0;
-    const next = Math.min(MAX_WEIGHT, Math.max(signed ? -MAX_WEIGHT : 0, Math.round((base + delta) * 100) / 100));
+    const next = Math.min(MAX_WEIGHT, Math.max(0, Math.round((base + delta) * 100) / 100));
     return formatWeight(next);
 }
 

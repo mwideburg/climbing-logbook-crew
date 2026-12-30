@@ -61,6 +61,7 @@ let state = {
     //   confirmingDelete (a set's ID) | null, deleting, loading, loadError,
     //   notFound, dirty, saving, logging, leaving }. null = none open.
     training: null,
+    readySeconds: null,        // seconds to get ready before a hang (5 or 10); null = not chosen since the app opened
     exercises: null,           // active exercise names; null = not loaded yet
     exercisesError: null,
 };

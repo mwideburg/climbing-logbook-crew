@@ -105,22 +105,38 @@ async function deleteFirstSet() {
 
 // Hangboard sets also record edge size and hang time.
 async function hangboard() {
-    const step = (label, box = '.training__entry') => $(`${box} [aria-label="${label}"]`).click();
+    const wheel = (label, box) => $(`${box} [role="spinbutton"][aria-label^="${label}"]`);
+    /** Turns a wheel to the value shown as `text`, as a finger would. */
+    const pick = async (label, text, box = '.training__entry') => {
+        const el = wheel(label, box);
+        const i = [...el.children].findIndex(item => item.textContent === text);
+        el.scrollTop = i * el.firstElementChild.offsetHeight;
+        el.dispatchEvent(new Event('scroll'));   // a headless page may not draw the frame that sends it
+        await until(() => el.getAttribute('aria-valuetext') === text);
+    };
+    const offered = (label) => [...wheel(label, '.training__entry').children].map(item => item.textContent);
+    localStorage.removeItem('hangReadySeconds');
     await newTraining('Hangboard');
-    step('More edge'); step('Fewer hang time'); step('Fewer hang time');
+    eq('hangboard: edges go up in fives', offered('Edge'), ['5', '10', '15', '20', '25', '30']);
+    eq('hangboard: hang times go up in ones', [offered('Hang').length, offered('Hang')[1]], [31, '1']);
+    const middle = (label) => { const el = wheel(label, '.training__entry'); return el.children[Math.round(el.scrollTop / 52)].textContent; };
+    eq('hangboard: the wheels start on 0 lb, 20 mm and 10 s', ['Weight', 'Edge', 'Hang'].map(middle), ['0', '20', '10']);
+    await pick('Edge', '25'); await pick('Hang', '8');
     check('hangboard: no reps', !$('.training__entry').textContent.includes('Reps'));
-    for (let i = 0; i < 5; i++) step('1 lb less');
+    const turned = wheel('Edge', '.training__entry');
+    await pick('Weight', '-5');
+    check('hangboard: picking does not redraw the wheels', turned.isConnected);
     eq('hangboard clock: 0:00 until the first Start Hang', $('.clock').textContent, 'Session0:00');
     byText('button', 'Log Rep').click();
     byText('.hang__result button', 'Completed').click();
     await until(() => /rep 1 logged/.test(lastStatus()));
     const id = location.hash.split('/').pop();
-    eq('hangboard: weight, edge and hang time are saved', setsOf(id).map(t => [t.reps, t.weight, t.edge_mm, t.hang_seconds]), [[null, -5, 21, 8]]);
-    check('hangboard: the set row shows them', $('.training__set').textContent.includes('-5 lb21 mm · 8 s'));
+    eq('hangboard: weight, edge and hang time are saved', setsOf(id).map(t => [t.reps, t.weight, t.edge_mm, t.hang_seconds]), [[null, -5, 25, 8]]);
+    check('hangboard: the set row shows them', $('.training__set').textContent.includes('-5 lb25 mm · 8 s'));
     $('.set-row').click();
-    step('More edge', '.set-edit');
+    await pick('Edge', '15', '.set-edit');
     await done();
-    eq('hangboard: an edit saves them', setsOf(id).map(t => [t.edge_mm, t.hang_seconds]), [[22, 8]]);
+    eq('hangboard: an edit saves them', setsOf(id).map(t => [t.edge_mm, t.hang_seconds]), [[15, 8]]);
 
     // Timed: 10 seconds to get ready, then the hang; stopping it asks how it went.
     const count = () => Number($('#hang-count')?.textContent);
@@ -164,10 +180,19 @@ async function hangboard() {
     check('hangboard clock: the rest before a rep is saved', rest >= 13 && rest <= 16, String(rest));
     check('hangboard clock: and shown', $$('.training__set')[2].textContent.includes(`Rest 0:${rest}`), $$('.training__set')[2].textContent);
 
+    byText('.training__ready button', '5 sec').click();
+    byText('button', 'Start Hang').click();
+    eq('hang timer: the countdown can be 5 seconds', count(), 5);
+    byText('.hang button', 'Cancel').click();
+
+    // A value the wheel doesn't offer, saved before the steps changed, stays as it is.
+    setsOf(id)[2].edge_mm = 18;
     // Leaving during a hang stops the timer.
     byText('button', 'Start Hang').click();
     await home();
     await open(id);
+    eq('hangboard: an edge between the steps is kept', middle('Edge'), '18');
+    eq('hang timer: the countdown choice is remembered', $('.training__ready .segmented__btn--on').textContent, '5 sec');
     check('hang timer: gone after leaving', !$('.hang') && setsOf(id).length === 3);
 
     check('hangboard clock: still counting after reopening', $('.clock--rest') && time($('#clock-total')) >= 30, $('.clock')?.textContent);

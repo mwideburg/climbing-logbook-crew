@@ -10,8 +10,7 @@ import { localToday, climbName } from './logic/format.js';
 import { notesForEditing, notesForSaving } from './logic/notes.js';
 import {
     startingEntry, stepReps, stepWeight, parseWeight, formatWeight,
-    isHangExercise, stepWithin, MIN_EDGE, MAX_EDGE, MAX_HANG, DEFAULT_EDGE, DEFAULT_HANG,
-    READY_SECONDS, secondsLeft, secondsHeld, setNoun,
+    isHangExercise, MAX_HANG, READY_CHOICES, secondsLeft, secondsHeld, setNoun,
 } from './logic/steppers.js';
 import { appendPage } from './logic/months.js';
 import { typingIn } from './dom.js';
@@ -31,6 +30,7 @@ import * as sessionsScreen from './screens/sessions.js';
 const root = document.getElementById('app');
 
 const LAST_LOCATION_KEY = 'lastLocation';
+const READY_KEY = 'hangReadySeconds';
 
 // ---- Rendering ----
 
@@ -92,6 +92,12 @@ function renderClimbing(s) {
     }, climbingActions);
 }
 
+/** Seconds to get ready before a hang: this device's last choice, or 10. */
+function readySeconds() {
+    const chosen = state.get().readySeconds ?? Number(localStorage.getItem(READY_KEY));
+    return READY_CHOICES.includes(chosen) ? chosen : 10;
+}
+
 /** The hangboard clock's times in seconds, or null when it isn't running or another exercise is open. */
 function clockTimes(t, now) {
     if (!t || !isHangExercise(t.open)) return null;
@@ -122,6 +128,7 @@ function renderTraining(s) {
         today: localToday(),
         now,
         clock,
+        readySeconds: readySeconds(),
         session: s.training,
         exercises: s.exercises,
         exercisesError: s.exercisesError,
@@ -836,12 +843,16 @@ const trainingActions = {
     },
 
     stepReps: (target, delta) => updateTraining(patchValues(target, v => ({ reps: stepReps(v.reps, delta) }))),
-    stepWeight: (target, delta) => updateTraining(patchValues(target,
-        v => ({ weight: stepWeight(v.weight, delta, isHangExercise(targetExercise(target))) }))),
-    stepEdge: (target, delta) => updateTraining(patchValues(target,
-        v => ({ edgeMm: stepWithin(v.edgeMm, delta, MIN_EDGE, MAX_EDGE, DEFAULT_EDGE) }))),
-    stepHang: (target, delta) => updateTraining(patchValues(target,
-        v => ({ hangSeconds: stepWithin(v.hangSeconds, delta, 0, MAX_HANG, DEFAULT_HANG) }))),
+    stepWeight: (target, delta) => updateTraining(patchValues(target, v => ({ weight: stepWeight(v.weight, delta) }))),
+    // The hangboard's wheels. Quiet, because a redraw would stop a wheel that's turning.
+    pickWeight: (target, weight) => updateTraining(patchValues(target, () => ({ weight: String(weight) })), { quiet: true }),
+    pickEdge: (target, edgeMm) => updateTraining(patchValues(target, () => ({ edgeMm })), { quiet: true }),
+    pickHang: (target, hangSeconds) => updateTraining(patchValues(target, () => ({ hangSeconds })), { quiet: true }),
+    /** The time to get ready before a hang: remembered on this device. */
+    setReady(readySeconds) {
+        localStorage.setItem(READY_KEY, readySeconds);
+        state.set({ readySeconds });
+    },
     typeWeight: (target, text) => updateTraining(patchValues(target, () => ({ weight: text })), { quiet: true }),
 
     // The hang timer: get ready, hang, then "How did it go?", which logs the rep.
@@ -853,7 +864,7 @@ const trainingActions = {
         const clock = startClock(t, now);
         updateTraining({
             timer: {
-                phase: 'ready', endsAt: now + READY_SECONDS * 1000, goal: t.entry.hangSeconds, held: null,
+                phase: 'ready', endsAt: now + readySeconds() * 1000, goal: t.entry.hangSeconds, held: null,
                 // Cancel during "Get ready" puts the clock back as it was.
                 before: { hangStartedAt: t.hangStartedAt, hangTotal: t.hangTotal, dirty: t.dirty },
             },
@@ -880,7 +891,7 @@ const trainingActions = {
         const hung = timer?.phase === 'ask' && timer.before;
         updateTraining({ timer: null, ...(timer?.phase === 'ready' ? timer.before : hung ? { restFrom: timer.endedAt } : {}) });
     },
-    setHeld: (held) => updateTraining({ timer: { ...state.get().training.timer, held } }),
+    setHeld: (held) => updateTraining({ timer: { ...state.get().training.timer, held } }, { quiet: true }),
     async finishHang(completed) {
         const t = state.get().training;
         if (!t.timer) return;
@@ -893,8 +904,7 @@ const trainingActions = {
         }
     },
     setCompleted: (completed) => updateTraining(patchValues('edit', () => ({ completed }))),
-    stepHeld: (delta) => updateTraining(patchValues('edit',
-        v => ({ heldSeconds: stepWithin(v.heldSeconds, delta, 0, v.hangSeconds ?? MAX_HANG, 0) }))),
+    pickHeld: (heldSeconds) => updateTraining(patchValues('edit', () => ({ heldSeconds })), { quiet: true }),
 
     /** result: for a hang, { completed, heldSeconds }. Returns true once the set is logged. */
     async logSet(result = {}) {

@@ -13,6 +13,7 @@
 //   today,       'YYYY-MM-DD'
 //   now,         the time in milliseconds, for the hang timer
 //   clock,       { total, rest } for the hangboard clock, or null to hide it
+//   readySeconds,   the count before a hang: 5 or 10
 //   session,     state.training (see state.js)
 //   exercises,   active exercise names, or null while loading
 //   exercisesError,   string or null
@@ -20,9 +21,9 @@
 // actions: { back(), setDate(iso), setRating(n | null), setNotes(text),
 //            addExercise(name), changeExercise(from, to), removeExercise(name),
 //            openExercise(name), stepReps(target, delta), stepWeight(target, delta),
-//            stepEdge(target, delta), stepHang(target, delta) (hangboard only),
+//            pickWeight(target, n), pickEdge(target, n), pickHang(target, n), setReady(n),
 //            startHang(), askHang(), stopHang(), cancelTimer(), setHeld(n),
-//            finishHang(completed), setCompleted(bool), stepHeld(delta) (hangboard only),
+//            finishHang(completed), setCompleted(bool), pickHeld(n) (hangboard only),
 //            typeWeight(target, text), logSet(), editSet(trainingId), doneEdit(),
 //            askDeleteSet(), cancelDeleteSet(), confirmDeleteSet(), save(), retry(),
 //            retryExercises(),
@@ -35,6 +36,7 @@ import { picker } from '../components/picker.js';
 import { loadError } from '../components/load-error.js';
 import { ratingRow } from '../components/rating-row.js';
 import { stepper } from '../components/stepper.js';
+import { wheel, placeWheels } from '../components/wheel.js';
 import { hangTimer } from '../components/hang-timer.js';
 import { sessionClock } from '../components/session-clock.js';
 import { clockText } from '../logic/session-clock.js';
@@ -42,7 +44,8 @@ import { confirmSheet } from '../components/confirm-sheet.js';
 import { formatLongDate, sessionDeletePrompt } from '../logic/format.js';
 import {
     exerciseOrder, exerciseSummary, lastLine, repsText, weightText, parseWeight,
-    isHangExercise, hangText, addedWeightText, setNoun, secondsLeft, MIN_EDGE, MAX_EDGE, MAX_HANG,
+    isHangExercise, hangText, addedWeightText, setNoun, secondsLeft,
+    HANG_WEIGHTS, EDGES, HANG_TIMES, READY_CHOICES,
 } from '../logic/steppers.js';
 
 const REMOVE = '__remove__';
@@ -116,6 +119,7 @@ export function render(container, data, actions) {
             actions,
         })] : []),
     );
+    placeWheels(container);
 }
 
 function loadingMessage(s, actions) {
@@ -207,7 +211,7 @@ function openCard(name, s, data, actions) {
             sets.map((set, i) => (s.editing?.trainingId === set.trainingId
                 ? editPanel(i + 1, s, actions)
                 : setRow(i + 1, set, s, actions)))),
-        !editing && entry(sets.length + 1, s, actions),
+        !editing && entry(sets.length + 1, s, data, actions),
     );
 }
 
@@ -232,16 +236,12 @@ function setRow(n, set, s, actions) {
     );
 }
 
-function weightStepper(target, text, actions, layout, hang = false) {
+function weightStepper(target, text, actions, layout) {
     return stepper({
-        label: hang ? 'Added weight (lb)' : 'Weight (lb)', value: text, layout,
-        input: {
-            id: `weight-${target}`, label: 'Weight in pounds', onInput: (t) => actions.typeWeight(target, t),
-            // The number keypad has no minus sign, which hangboard needs.
-            mode: hang ? 'text' : 'decimal',
-        },
+        label: 'Weight (lb)', value: text, layout,
+        input: { id: `weight-${target}`, label: 'Weight in pounds', onInput: (t) => actions.typeWeight(target, t) },
         onStep: (delta) => actions.stepWeight(target, delta),
-        canDecrease: (t) => hang || parseWeight(t) > 0,
+        canDecrease: (t) => parseWeight(t) > 0,
         lessLabel: '1 lb less', moreLabel: '1 lb more',
     });
 }
@@ -254,39 +254,59 @@ function repsStepper(target, reps, actions, layout) {
     });
 }
 
-function hangSteppers(target, values, actions, layout) {
-    const one = (label, noun, value, min, max, onStep) => stepper({
-        label, noun, value, layout, onStep,
-        canDecrease: (v) => v !== null && v > min,
-    });
-    return [
-        one('Edge (mm)', 'edge', values.edgeMm ?? null, MIN_EDGE, MAX_EDGE, (d) => actions.stepEdge(target, d)),
-        one('Hang (sec)', 'hang time', values.hangSeconds ?? null, 0, MAX_HANG, (d) => actions.stepHang(target, d)),
-    ];
+/** The hangboard's wheels, side by side. A failed rep being edited also has the seconds held. */
+function hangWheels(target, values, actions) {
+    return h('div', { class: 'wheels' },
+        wheel({
+            label: 'Weight (lb)', value: parseWeight(values.weight, true), values: HANG_WEIGHTS,
+            text: (v) => (v > 0 ? `+${v}` : String(v)), onPick: (v) => actions.pickWeight(target, v),
+        }),
+        wheel({ label: 'Edge (mm)', value: values.edgeMm ?? null, values: EDGES, onPick: (v) => actions.pickEdge(target, v) }),
+        wheel({ label: 'Hang (sec)', value: values.hangSeconds ?? null, values: HANG_TIMES, onPick: (v) => actions.pickHang(target, v) }),
+        values.completed === false && wheel({
+            label: 'Held (sec)', value: values.heldSeconds, values: HANG_TIMES, onPick: actions.pickHeld,
+        }),
+    );
 }
 
-function entry(n, s, actions) {
+/** A row of buttons where one is chosen. options: [value, label] pairs. */
+function choice(label, options, chosen, onChoose) {
+    return h('div', { class: ['segmented', 'segmented--2'], role: 'group', 'aria-label': label },
+        options.map(([value, text]) => h('button', {
+            type: 'button',
+            class: ['segmented__btn', chosen === value && 'segmented__btn--on'],
+            'aria-pressed': chosen === value ? 'true' : 'false',
+            onClick: () => onChoose(value),
+        }, text)));
+}
+
+function entry(n, s, data, actions) {
+    if (isHangExercise(s.open)) return hangEntry(s, data, actions);
     return h('div', { class: 'training__entry' },
-        h('div', { class: ['training__steppers', isHangExercise(s.open) && 'training__steppers--hang'] },
-            isHangExercise(s.open)
-                ? [weightStepper('entry', s.entry.weight, actions, 'column', true),
-                    hangSteppers('entry', s.entry, actions, 'column')]
-                : [repsStepper('entry', s.entry.reps, actions, 'column'),
-                    weightStepper('entry', s.entry.weight, actions, 'column')],
+        h('div', { class: 'training__steppers' },
+            repsStepper('entry', s.entry.reps, actions, 'column'),
+            weightStepper('entry', s.entry.weight, actions, 'column'),
         ),
-        isHangExercise(s.open)
-            ? [h('button', {
-                type: 'button', class: 'btn btn--amber training__log',
-                disabled: s.saving || s.logging, onClick: actions.startHang,
-            }, 'Start Hang'),
-            h('button', {
-                type: 'button', class: 'btn btn--secondary training__log-rep',
-                disabled: s.saving || s.logging, onClick: actions.askHang,
-            }, s.logging ? 'Logging…' : 'Log Rep')]
-            : h('button', {
-                type: 'button', class: 'btn btn--amber training__log',
-                disabled: s.saving || s.logging, onClick: () => actions.logSet(),
-            }, s.logging ? 'Logging…' : `Log Set ${n}`),
+        h('button', {
+            type: 'button', class: 'btn btn--amber training__log',
+            disabled: s.saving || s.logging, onClick: () => actions.logSet(),
+        }, s.logging ? 'Logging…' : `Log Set ${n}`),
+    );
+}
+
+function hangEntry(s, data, actions) {
+    const busy = s.saving || s.logging;
+    return h('div', { class: 'training__entry' },
+        hangWheels('entry', s.entry, actions),
+        h('div', { class: 'training__ready' },
+            h('span', { class: 'wheel__label' }, 'Countdown'),
+            choice('Countdown before the hang', READY_CHOICES.map(n => [n, `${n} sec`]), data.readySeconds, actions.setReady)),
+        h('button', {
+            type: 'button', class: 'btn btn--amber training__log', disabled: busy, onClick: actions.startHang,
+        }, 'Start Hang'),
+        h('button', {
+            type: 'button', class: 'btn btn--secondary', disabled: busy, onClick: actions.askHang,
+        }, s.logging ? 'Logging…' : 'Log Rep'),
     );
 }
 
@@ -295,20 +315,10 @@ function editPanel(n, s, actions) {
     const hang = isHangExercise(s.open);
     return h('div', { class: 'set-edit', role: 'group', 'aria-label': `Edit ${setNoun(s.open)} ${n}` },
         h('span', { class: 'set-edit__title' }, `${hang ? 'Rep' : 'Set'} ${n}`),
-        !isHangExercise(s.open) && repsStepper('edit', e.reps, actions, 'compact'),
-        weightStepper('edit', e.weight, actions, 'compact', isHangExercise(s.open)),
-        hang && hangSteppers('edit', e, actions, 'compact'),
-        hang && h('div', { class: 'segmented segmented--2', role: 'group', 'aria-label': 'Result' },
-            [[true, 'Completed'], [false, 'Failed']].map(([value, label]) => h('button', {
-                type: 'button',
-                class: ['segmented__btn', e.completed === value && 'segmented__btn--on'],
-                'aria-pressed': e.completed === value ? 'true' : 'false',
-                onClick: () => actions.setCompleted(value),
-            }, label))),
-        hang && e.completed === false && stepper({
-            label: 'Held (sec)', noun: 'seconds held', value: e.heldSeconds, layout: 'compact',
-            onStep: actions.stepHeld, canDecrease: (v) => v > 0,
-        }),
+        hang
+            ? [hangWheels('edit', e, actions),
+                choice('Result', [[true, 'Completed'], [false, 'Failed']], e.completed, actions.setCompleted)]
+            : [repsStepper('edit', e.reps, actions, 'compact'), weightStepper('edit', e.weight, actions, 'compact')],
         h('div', { class: 'set-edit__buttons' },
             h('button', {
                 type: 'button', class: 'btn btn--outline-danger', disabled: e.saving,
