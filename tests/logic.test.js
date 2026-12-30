@@ -6,6 +6,7 @@ import { clockText, totalText } from '../js/logic/session-clock.js';
 import { earned, mayBeHardest, achievement } from '../js/logic/achievements.js';
 import { withRules, gradeText, climbDetails } from '../js/logic/climb-rules.js';
 import { CLIMB_FIELDS, validate, toRow } from '../js/fields.js';
+import { climbFromTick, compare, withGym, syncProblem } from '../js/logic/board-sync.js';
 import { eq, finish } from './helpers.js';
 
 finish(() => {
@@ -74,4 +75,52 @@ finish(() => {
     eq('details in lists', climbDetails({ ...row, effort: 'Hard', isRepeat: true, holdTypes: ['crimp'] }), 'Tension 40° · Hard · Repeat · crimp');
     eq('nothing to add', climbDetails({ grade: 'V3', holdTypes: null }), '');
     eq('achievement: a repeat earns nothing', earned(c('Send', { isRepeat: true, isProject: true }), null, true), []);
+
+    // Sync Boards. Times are given at noon UTC, so the day is the same in most time zones.
+    const tick = (id, more = {}) => ({
+        id, climbedAt: '2026-12-10T17:00:00Z', updatedAt: '2026-12-10T17:00:05Z', status: 'send', attempts: 3, angle: 40, mirrored: false,
+        grade: null, comment: null, ...more,
+        climb: { name: 'Test Traverse', board: { type: 'tension', layout: 'x' }, grade: { v: 4 }, ...more.climb },
+    });
+    const log = (more = {}) => ({ climbId: 'C1', boulderName: 'Test Traverse', board: 'Tension', boardAngle: 40, sendStatus: 'Send', attempts: 3,
+        isRepeat: false, externalId: null, externalUpdatedAt: null, date: '2026-12-10', location: 'Gym 1', ...more });
+    const news = (ticks, logged = []) => compare(ticks, logged, ['Gym 1', 'Gym 2']);
+    const shown = (r) => r.groups.map(g => [g.date, g.board, g.gym, g.climbs.length]);
+
+    eq('sync: a tick as a climb', pick(climbFromTick(tick('a')), 'boulderName', 'board', 'boardAngle', 'grade', 'sendStatus', 'attempts', 'date', 'notes'),
+        ['Test Traverse', 'Tension', 40, 'V4', 'Send', 3, '2026-12-10', null]);
+    eq('sync: all four boards and MoonBoard', ['kilter', 'tension', 'decoy', 'soill', 'moonboard', 'spray'].map(type => climbFromTick(tick('a', { climb: { board: { type } } }))?.board || null),
+        ['Kilter', 'Tension', 'Decoy', 'So iLL', 'MoonBoard', null]);
+    eq('sync: a flash is 1 attempt, an attempt at least 1', [climbFromTick(tick('a', { status: 'flash', attempts: 2 })).attempts, climbFromTick(tick('a', { status: 'attempt', attempts: 0 })).attempts], [1, 1]);
+    eq('sync: an unknown status is an attempt', climbFromTick(tick('a', { status: 'zoned' })).sendStatus, 'Attempt');
+    eq('sync: my own grade goes in the notes', pick(climbFromTick(tick('a', { grade: { v: 5 }, comment: 'crux at the top' })), 'grade', 'notes'), ['V4', 'crux at the top\nMy grade: V5']);
+    eq('sync: without everyone’s grade, mine counts', pick(climbFromTick(tick('a', { grade: { v: 5 }, climb: { grade: null } })), 'grade', 'notes'), ['V5', null]);
+    eq('sync: no grade at all is asked for', syncProblem(withGym(news([tick('a', { climb: { grade: null } })]).groups, '2026-12-10|Tension', 'Gym 1')), 'Choose a grade for Test Traverse');
+    eq('sync: V0 is a grade', climbFromTick(tick('a', { climb: { grade: { v: 0 } } })).grade, 'V0');
+
+    let r = news([tick('a'), tick('b', { climb: { name: 'Other', board: { type: 'kilter' } } }), tick('c', { climbedAt: '2026-12-12T17:00:00Z', climb: { name: 'Third' } })]);
+    eq('sync: by day and board, newest first', shown(r), [['2026-12-12', 'Tension', '', 1], ['2026-12-10', 'Tension', '', 1], ['2026-12-10', 'Kilter', '', 1]]);
+    eq('sync: a gym is needed', syncProblem(r.groups), 'Choose the destination for each day');
+    eq('sync: a gym also fills the board’s other days', withGym(r.groups, '2026-12-12|Tension', 'Gym 2').map(g => g.gym), ['Gym 2', 'Gym 2', '']);
+    eq('sync: a day left out needs nothing', syncProblem(r.groups.map(g => ({ ...g, on: false }))), null);
+    r = news([tick('a')], [log({ externalId: 'a', externalUpdatedAt: '2026-12-10T17:00:05+00:00' })]);
+    eq('sync: known by its ID', [r.known, r.groups.length, r.changes.length, r.links.length], [1, 0, 0, 0]);
+    r = news([tick('a')], [log({ boulderName: ' test  traverse', attempts: 1 })]);
+    eq('sync: one logged by hand is matched', [r.known, r.groups.length, r.links], [1, 0, [{ climbId: 'C1', externalId: 'a', externalUpdatedAt: '2026-12-10T17:00:05Z' }]]);
+    eq('sync: also a day off', news([tick('a')], [log({ date: '2026-12-09' })]).known, 1);
+    eq('sync: not a week off, at another angle or on another board', [{ date: '2026-12-03' }, { boardAngle: 45 }, { board: 'Kilter' }].map(m => news([tick('a')], [log(m)]).known), [0, 0, 0]);
+    eq('sync: an attempt isn’t matched with a send', news([tick('a', { status: 'attempt' })], [log()]).known, 0);
+    r = news([tick('a'), tick('b', { climbedAt: '2026-12-10T18:00:00Z' })], [log()]);
+    eq('sync: one by hand matches one tick; the next is a repeat', [r.links.length, r.groups[0].climbs[0].externalId, r.groups[0].climbs[0].isRepeat], [1, 'b', true]);
+    r = news([tick('late', { status: 'flash', climbedAt: '2026-12-11T17:00:00Z' }), tick('early')]);
+    eq('sync: a flash of a climb sent before is a repeat', pick(r.groups[0].climbs[0], 'externalId', 'isRepeat', 'sendStatus'), ['late', true, 'Send']);
+    eq('sync: a send after attempts isn’t a repeat', news([tick('a', { status: 'attempt' }), tick('b', { climbedAt: '2026-12-11T17:00:00Z' })]).groups[0].climbs[0].isRepeat, false);
+    const old = log({ externalId: 'a', externalUpdatedAt: '2026-12-10T17:00:05Z' });
+    r = news([tick('a', { attempts: 5, updatedAt: '2026-12-11T09:00:00Z' })], [old]);
+    eq('sync: a change made there is offered', r.changes.map(c => [c.climbId, c.next.attempts]), [['C1', 5]]);
+    eq('sync: a change made here isn’t undone', news([tick('a')], [{ ...old, attempts: 9 }]).changes, []);
+    eq('sync: Gave Up isn’t a change', news([tick('a', { status: 'attempt', updatedAt: '2026-12-11T09:00:00Z' })], [{ ...old, sendStatus: 'Gave Up' }]).changes, []);
+    r = news([tick('a', { climb: { name: null } }), tick('b', { climb: { board: { type: 'woods' } } })], [log()]);
+    eq('sync: counts what has no place here', [r.leftOut, r.groups.length], [2, 0]);
+    eq('sync: the usual gym', news([tick('z', { climb: { name: 'New One' } })], [log({ date: '2026-12-01', location: 'Gym 2' }), log({ date: '2026-12-05' }), log({ date: '2026-12-09', location: 'Closed Gym' })]).groups[0].gym, 'Gym 1');
 });

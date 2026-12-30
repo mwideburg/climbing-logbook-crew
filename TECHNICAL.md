@@ -13,6 +13,7 @@ How My Logbook works and why, for whoever changes it next. [README.md](README.md
 - [Updating supabase-js](#updating-supabase-js)
 - [Tests and CI](#tests-and-ci)
 - [Voice logging](#voice-logging)
+- [Board sync](#board-sync)
 - [AI access and backups](#ai-access-and-backups)
 
 ## Overview
@@ -335,6 +336,15 @@ GitHub Pages publishes separately, so a failed check on `main` doesn't stop the 
 - **The rules are in the database.** Check constraints apply to the app and the connector alike. `js/logic/climb-rules.js` repeats them for the form; change both.
 - **Grades from a color tag** are worked out by the `set_tag_grade` trigger, from the gym's rows in `tag_colors`.
 - **After changing `add-voice-logging.sql` or the connector,** run [tests/voice](tests/voice/README.md).
+
+## Board sync
+
+[BOARDSESH.md](BOARDSESH.md) has the setup. The app reads the user's Boardsesh logbook straight from the browser.
+
+- **`js/boardsesh.js`** has every call to Boardsesh. The app is a public OAuth client with PKCE: no secret, and it can only read. The tokens are in this browser's storage. Each renewal ends the token before it, so renewals run one at a time.
+- **`js/logic/board-sync.js`** decides what's new. A climb is known by `external_id`, which is unique in the database. One logged by hand is matched by name, board, angle, outcome and day.
+- **The whole logbook is read every time.** That needs no stored position, and still notices edits. A deletion in Boardsesh is ignored.
+- **`external_updated_at`** is the version that was taken over. Only a newer one is offered as a change, so edits made here aren't undone.
 
 ## AI access and backups
 

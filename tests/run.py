@@ -67,7 +67,7 @@ def build(site, tests):
     shutil.copy(APP / 'index.html', site)   # for tests that read the page as published
     # Made-up settings, so the tests don't depend on what's in the real config.js.
     (site / 'config.js').write_text(
-        "window.LOGBOOK_CONFIG = { supabaseUrl: 'https://example.supabase.co', supabaseKey: 'sb_publishable_test' };\n",
+        "window.LOGBOOK_CONFIG = { supabaseUrl: 'https://example.supabase.co', supabaseKey: 'sb_publishable_test', boardseshClientId: 'bsk_test' };\n",
         encoding='utf-8')
     (site / 'app.html').write_text(app_page(None), encoding='utf-8')   # for tests that open the app in a frame
     for test in tests:

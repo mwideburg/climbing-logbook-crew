@@ -1,4 +1,5 @@
 // The rules in add-voice-logging.sql: node tests/voice/database.mjs
+import fs from 'node:fs';
 import { makeDb, as, UID } from './db.mjs';
 const db=await makeDb(); let ok=0,bad=0;
 const AI={sub:UID,role:'authenticated',client_id:'claude'}, ME={sub:UID,role:'authenticated'}, OTHER={sub:'22222222-2222-2222-2222-222222222222',client_id:'x'};
@@ -57,4 +58,15 @@ check('app insert tag',(await as(db,ME,`insert into climbs(climb_id,session_id,b
 check('app delete',(await as(db,ME,`delete from sessions where session_id='S1' returning 1`)).length===1);
 r=(await as(db,AI,'select voice_logbook() r'))[0].r; check('logbook',r.tag_colors.length===2&&r.recent_sessions[0].climbs.length>5,r);
 r=(await as(db,AI,'select voice_climb_names() r'))[0].r; check('names',r.some(x=>x.name==='End of All Sorrows'),r);
+// ---- add-boardsesh.sql ----
+await fails('Decoy before the script', log({board:'Decoy',angle:40,name:'a',grade:'V3',result:'Flash',said:'d1'}), /Board must be/);
+const boards = fs.readFileSync(new URL('../../add-boardsesh.sql', import.meta.url), 'utf8');
+await db.exec(boards); await db.exec(boards);
+r=await log({board:'So iLL',angle:40,name:'Ill Test',grade:'V3',result:'Flash',said:'d2'}); check('So iLL by voice',r.board==='So iLL',r);
+await fails('still not any board', log({board:'Woods',angle:40,name:'a',grade:'V3',result:'Flash',said:'d3'}), /Decoy, So iLL or MoonBoard/);
+const add=(id,ext,who=ME)=>as(db,who,`insert into climbs(climb_id,session_id,boulder_name,grade,send_status,attempts,board,board_angle,logged_by,external_id,external_updated_at) select $1,session_id,'Synced','V3','Send',2,'Decoy',40,'boardsesh',$2,now() from sessions limit 1 returning climb_id`,[id,ext]);
+check('app adds a synced climb',(await add('CB1','t1')).length===1);
+await fails('never the same one twice',add('CB2','t1'),/climbs_external_id/);
+await fails('a connector still can\'t',add('CB3','t3',AI),/row-level/);
+await fails('fix leaves synced ones alone',fix('CB1',{grade:'V9'}),/logged in the app/);
 console.log('DONE',ok,'passed',bad,'failed');
