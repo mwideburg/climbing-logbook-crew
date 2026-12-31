@@ -30,7 +30,7 @@ How My Logbook works and why, for whoever changes it next. [README.md](README.md
 - **App:** plain HTML, CSS and ES modules. There is no framework, build step or `package.json`; the files in the repo are the files the browser runs.
 - **Hosting:** GitHub Pages serves the root of `main`, so merging to `main` publishes. The rest of the repo, such as `tests/`, is published with it.
 - **Data and sign-in:** a Supabase Postgres database, reached through supabase-js, which loads from jsDelivr.
-- **Scope:** one user, on a phone, online. There is no offline mode, and there are no charts or statistics.
+- **Scope:** one user, on a phone, online. There is no offline mode.
 
 At startup, `js/app.js` waits for supabase-js to report the stored sign-in. It then shows the sign-in screen, the "Can't connect" screen, or the screen in the address.
 
@@ -138,6 +138,7 @@ Sign-in is by email and password. supabase-js keeps it in the browser's local st
 |---------|--------|
 | `#/` | Home |
 | `#/sessions` | All Sessions |
+| `#/stats` | Stats |
 | `#/climbing/new`, `#/training/new` | A new session |
 | `#/session/<id>` | A saved session of either type |
 | `#/session/<id>/climb/new` | Add Climb |
@@ -149,7 +150,7 @@ An unknown or damaged address opens Home.
 
 - **Leaving with unsaved changes asks first,** whether by the app's buttons or the browser's Back. The browser's Back can't be prevented, so if the user chooses to stay, `router.js` undoes the move. For this it numbers the app's history entries in `history.state`.
 - **A new session's address changes when it's first saved.** If it stays open, `#/training/new` becomes `#/session/<id>` in the same history entry, so Back doesn't return to an empty form.
-- **Closing a session** returns to All Sessions if it was opened from there, and to Home otherwise.
+- **Closing a session** returns to All Sessions or Stats if it was opened from there, and to Home otherwise.
 - **Closing or reloading the page** with unsaved changes shows the browser's own warning. iPhones may not show it.
 
 ### Loading a session
@@ -166,6 +167,14 @@ Answers can arrive late or out of order, so each kind of load has a counter or a
 - **Filter:** it's part of the query, so each page has 50 sessions of the chosen type.
 - **Coming back from a session** keeps the filter, the loaded pages and the scroll position. The loaded pages are then reloaded in the background, so changes show.
 - **While that reload is running, or if it failed,** the list may be out of date and the next page can't be counted from it. Show more then reloads everything shown, plus the next page.
+
+### Stats
+
+- **Loading:** `db.getClimbingLog` reads every climbing session and climb, and `logic/stats.js` works everything out from them. Changing the period or month asks the database for nothing.
+- **Sends** count rows. **Flash rate, tries and Next Grade** count each different climb once (`boulders`), however many days it took. Climbs with only repeats are left out of those, because how they were first sent isn't known.
+- **Next Grade** always uses the whole log: a grade counts as yours after three different sends.
+- **Grades from a tag color** count like any others, but are marked with `~` and have their own color in the Grades chart.
+- **Charts** are SVG, sized with attributes, because styles are never inline (rule 5).
 
 ## Saving and deleting
 

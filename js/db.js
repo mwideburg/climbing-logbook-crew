@@ -334,6 +334,24 @@ export async function getBoardLog() {
     };
 }
 
+/** Every climbing session and climb, for the Stats screen: { sessions, climbs, each with its session's date and location }. */
+export async function getClimbingLog() {
+    const what = 'Failed to load your stats';
+    const wanted = ['climbId', 'sessionId', 'grade', 'boulderName', 'tagColor', 'gradeEstimated', 'gradeLow', 'gradeHigh', 'board', 'boardAngle',
+        'sendStatus', 'attempts', 'effort', 'isRepeat', 'sessionsTaken', 'holdTypes', 'isProject'];
+    const fields = CLIMB_FIELDS.filter(f => wanted.includes(f.prop));
+    const [sessions, climbs] = await Promise.all([
+        all(what, () => sb.from('sessions').select('session_id, date, location').eq('session_type', 'climbing').order('session_id')),
+        all(what, () => sb.from('climbs').select(columns(fields)).order('climb_id')),
+    ]);
+    const bySession = new Map(sessions.map(s => [s.session_id, s]));
+    return {
+        sessions: sessions.map(s => ({ sessionId: s.session_id, date: s.date, location: s.location })),
+        climbs: climbs.filter(c => bySession.has(c.session_id))   // not one whose session was added between the two queries
+            .map(c => ({ ...fromRow(fields, c), date: bySession.get(c.session_id).date, location: bySession.get(c.session_id).location })),
+    };
+}
+
 // ---- Writes ----
 // Callers check the object with fields.validate() first, so they can show the
 // message; the database's own constraints are the backstop.

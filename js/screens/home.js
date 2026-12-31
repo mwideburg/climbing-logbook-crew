@@ -10,7 +10,7 @@
 //   canSync,            whether Boardsesh is set up
 // }
 // actions: { selectLocation(name), startClimbing(), startTraining(),
-//            openSession(id), viewAll(), syncBoards(), retry(), signOut() }
+//            openSession(id), viewAll(), viewStats(), syncBoards(), retry(), signOut() }
 
 import { h } from '../dom.js';
 import { topbar } from '../components/topbar.js';
@@ -28,6 +28,7 @@ export function render(container, data, actions) {
                     'Begin Expedition'),
                 h('button', { type: 'button', class: 'btn btn--amber', onClick: actions.startTraining },
                     'Begin Holodeck Training'),
+                h('button', { type: 'button', class: 'btn btn--secondary', onClick: actions.viewStats }, 'Mission Stats'),
                 data.canSync && h('button', { type: 'button', class: 'btn btn--secondary', onClick: actions.syncBoards },
                     'Sync Boards'),
             ),

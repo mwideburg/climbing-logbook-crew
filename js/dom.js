@@ -91,15 +91,18 @@ function update(el, newer) {
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
+/** An SVG element. Children as in h(). */
+export function svg(tag, attributes = {}, ...children) {
+    const el = document.createElementNS(SVG_NS, tag);
+    for (const [k, v] of Object.entries(attributes)) el.setAttribute(k, String(v));
+    append(el, children);
+    return el;
+}
+
 /** A stroke icon from one path, e.g. icon('M15 18l-6-6 6-6') for a back chevron. */
 export function icon(d, size = 24) {
-    const svg = document.createElementNS(SVG_NS, 'svg');
-    for (const [k, v] of Object.entries({
+    return svg('svg', {
         width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor',
         'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true',
-    })) svg.setAttribute(k, String(v));
-    const path = document.createElementNS(SVG_NS, 'path');
-    path.setAttribute('d', d);
-    svg.append(path);
-    return svg;
+    }, svg('path', { d }));
 }

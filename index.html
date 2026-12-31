@@ -10,8 +10,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Antonio:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/base.css?v=c503d1db">
-    <link rel="stylesheet" href="css/components.css?v=7a37eb99">
-    <link rel="stylesheet" href="css/screens.css?v=eab33efe">
+    <link rel="stylesheet" href="css/components.css?v=16614f91">
+    <link rel="stylesheet" href="css/screens.css?v=15f73fea">
     <!--
       supabase-js as ES modules from jsDelivr, pinned to one version.
       Code imports it by its npm name ('@supabase/supabase-js'), so moving to an
@@ -29,6 +29,7 @@
             "@supabase/supabase-js": "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.2/+esm",
             "./js/boardsesh.js": "./js/boardsesh.js?v=21bd5bb9",
             "./js/components/achievement.js": "./js/components/achievement.js?v=cba97105",
+            "./js/components/charts.js": "./js/components/charts.js?v=328dfecf",
             "./js/components/climb-row.js": "./js/components/climb-row.js?v=28d363fd",
             "./js/components/confirm-sheet.js": "./js/components/confirm-sheet.js?v=b8c31328",
             "./js/components/hang-timer.js": "./js/components/hang-timer.js?v=57d602da",
@@ -41,8 +42,8 @@
             "./js/components/stepper.js": "./js/components/stepper.js?v=ab7353a2",
             "./js/components/topbar.js": "./js/components/topbar.js?v=9d2443d7",
             "./js/components/wheel.js": "./js/components/wheel.js?v=697c611d",
-            "./js/db.js": "./js/db.js?v=c6f4780e",
-            "./js/dom.js": "./js/dom.js?v=3892f8b0",
+            "./js/db.js": "./js/db.js?v=6444388a",
+            "./js/dom.js": "./js/dom.js?v=77b9c557",
             "./js/fields.js": "./js/fields.js?v=1052752f",
             "./js/logic/achievements.js": "./js/logic/achievements.js?v=d387fa48",
             "./js/logic/board-sync.js": "./js/logic/board-sync.js?v=6415b3c9",
@@ -52,19 +53,21 @@
             "./js/logic/months.js": "./js/logic/months.js?v=d662fbca",
             "./js/logic/notes.js": "./js/logic/notes.js?v=61802c58",
             "./js/logic/session-clock.js": "./js/logic/session-clock.js?v=2d0b420d",
+            "./js/logic/stats.js": "./js/logic/stats.js?v=78dd0669",
             "./js/logic/steppers.js": "./js/logic/steppers.js?v=4319a73c",
-            "./js/router.js": "./js/router.js?v=319c2af1",
+            "./js/router.js": "./js/router.js?v=a534b681",
             "./js/screens/add-climb.js": "./js/screens/add-climb.js?v=3c9627a8",
             "./js/screens/approve.js": "./js/screens/approve.js?v=927a7c96",
             "./js/screens/climbing-session.js": "./js/screens/climbing-session.js?v=a2c8f7d7",
             "./js/screens/connect.js": "./js/screens/connect.js?v=8a38e46f",
-            "./js/screens/home.js": "./js/screens/home.js?v=4250ff3c",
+            "./js/screens/home.js": "./js/screens/home.js?v=8a7972a3",
             "./js/screens/login.js": "./js/screens/login.js?v=384c7a2f",
             "./js/screens/sessions.js": "./js/screens/sessions.js?v=9c2a565d",
             "./js/screens/setup.js": "./js/screens/setup.js?v=cc7d1bf2",
+            "./js/screens/stats.js": "./js/screens/stats.js?v=b8287979",
             "./js/screens/sync.js": "./js/screens/sync.js?v=f4018850",
             "./js/screens/training-session.js": "./js/screens/training-session.js?v=4cb872c0",
-            "./js/state.js": "./js/state.js?v=99a16cf6"
+            "./js/state.js": "./js/state.js?v=18e346c7"
         },
         "integrity": {
             "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.2/+esm": "sha384-Qro1GNjK7zv+LWj1RNbY6Li4gzxTsSqs18bwhLjFSaRy0QmADgGsMqWcpI6fO1Wx",
@@ -81,6 +84,7 @@
     </script>
     <link rel="modulepreload" href="js/boardsesh.js?v=21bd5bb9">
     <link rel="modulepreload" href="js/components/achievement.js?v=cba97105">
+    <link rel="modulepreload" href="js/components/charts.js?v=328dfecf">
     <link rel="modulepreload" href="js/components/climb-row.js?v=28d363fd">
     <link rel="modulepreload" href="js/components/confirm-sheet.js?v=b8c31328">
     <link rel="modulepreload" href="js/components/hang-timer.js?v=57d602da">
@@ -93,8 +97,8 @@
     <link rel="modulepreload" href="js/components/stepper.js?v=ab7353a2">
     <link rel="modulepreload" href="js/components/topbar.js?v=9d2443d7">
     <link rel="modulepreload" href="js/components/wheel.js?v=697c611d">
-    <link rel="modulepreload" href="js/db.js?v=c6f4780e">
-    <link rel="modulepreload" href="js/dom.js?v=3892f8b0">
+    <link rel="modulepreload" href="js/db.js?v=6444388a">
+    <link rel="modulepreload" href="js/dom.js?v=77b9c557">
     <link rel="modulepreload" href="js/fields.js?v=1052752f">
     <link rel="modulepreload" href="js/logic/achievements.js?v=d387fa48">
     <link rel="modulepreload" href="js/logic/board-sync.js?v=6415b3c9">
@@ -104,19 +108,21 @@
     <link rel="modulepreload" href="js/logic/months.js?v=d662fbca">
     <link rel="modulepreload" href="js/logic/notes.js?v=61802c58">
     <link rel="modulepreload" href="js/logic/session-clock.js?v=2d0b420d">
+    <link rel="modulepreload" href="js/logic/stats.js?v=78dd0669">
     <link rel="modulepreload" href="js/logic/steppers.js?v=4319a73c">
-    <link rel="modulepreload" href="js/router.js?v=319c2af1">
+    <link rel="modulepreload" href="js/router.js?v=a534b681">
     <link rel="modulepreload" href="js/screens/add-climb.js?v=3c9627a8">
     <link rel="modulepreload" href="js/screens/approve.js?v=927a7c96">
     <link rel="modulepreload" href="js/screens/climbing-session.js?v=a2c8f7d7">
     <link rel="modulepreload" href="js/screens/connect.js?v=8a38e46f">
-    <link rel="modulepreload" href="js/screens/home.js?v=4250ff3c">
+    <link rel="modulepreload" href="js/screens/home.js?v=8a7972a3">
     <link rel="modulepreload" href="js/screens/login.js?v=384c7a2f">
     <link rel="modulepreload" href="js/screens/sessions.js?v=9c2a565d">
     <link rel="modulepreload" href="js/screens/setup.js?v=cc7d1bf2">
+    <link rel="modulepreload" href="js/screens/stats.js?v=b8287979">
     <link rel="modulepreload" href="js/screens/sync.js?v=f4018850">
     <link rel="modulepreload" href="js/screens/training-session.js?v=4cb872c0">
-    <link rel="modulepreload" href="js/state.js?v=99a16cf6">
+    <link rel="modulepreload" href="js/state.js?v=18e346c7">
     <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.110.2/+esm" integrity="sha384-Qro1GNjK7zv+LWj1RNbY6Li4gzxTsSqs18bwhLjFSaRy0QmADgGsMqWcpI6fO1Wx" crossorigin>
     <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/auth-js@2.110.2/+esm" integrity="sha384-arD6NQwxFff244c0rLAOk+WAA8D0pscUImVKkXIcVRuaXZ2sJ8AOTwmpCg1eFgzW" crossorigin>
     <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/@supabase/functions-js@2.110.2/+esm" integrity="sha384-kscS86Bw8bt10dCUh2Vb9Hapxc/1GWqnv3d61vigQc/NHCrbPu9MHADJ7IT05rPk" crossorigin>
@@ -137,7 +143,7 @@
         }
     </script>
     <script src="config.js"></script>
-    <script type="module" src="js/app.js?v=5129b616" onerror="loadFailed()"></script>
+    <script type="module" src="js/app.js?v=acebf508" onerror="loadFailed()"></script>
 </head>
 <body>
     <main id="app" class="app"><p class="boot">Loading…</p></main>

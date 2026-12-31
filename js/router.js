@@ -3,6 +3,7 @@
 //   #/                      home
 //   #/sessions              All Sessions
 //   #/sync                  Sync Boards
+//   #/stats                 Stats
 //   #/climbing/new          new climbing session
 //   #/training/new          new training session
 //   #/session/<sessionId>   open a session (climbing or training)
@@ -15,6 +16,7 @@ const ROUTES = [
     { name: 'home',         pattern: [] },
     { name: 'sessions',     pattern: ['sessions'] },
     { name: 'sync',         pattern: ['sync'] },
+    { name: 'stats',        pattern: ['stats'] },
     { name: 'newClimbing',  pattern: ['climbing', 'new'] },
     { name: 'newTraining',  pattern: ['training', 'new'] },
     { name: 'session',      pattern: ['session', ':sessionId'] },

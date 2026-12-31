@@ -31,6 +31,7 @@ import * as trainingScreen from './screens/training-session.js';
 import * as sessionsScreen from './screens/sessions.js';
 import * as approveScreen from './screens/approve.js';
 import * as syncScreen from './screens/sync.js';
+import * as statsScreen from './screens/stats.js';
 import { compare, withGym, syncProblem } from './logic/board-sync.js';
 import { withRules } from './logic/climb-rules.js';
 
@@ -84,6 +85,9 @@ function render(s) {
                     today: localToday(), locations: s.locations || [], connected: boardsesh.connected(), sync: s.sync,
                 }, syncActions);
             }
+            break;
+        case 'stats':
+            if (s.stats) statsScreen.render(root, { today: localToday(), stats: s.stats }, statsActions);
             break;
         case 'newTraining':
             if (s.training) renderTraining(s);
@@ -240,6 +244,7 @@ const homeActions = {
     startTraining: () => router.go('newTraining'),
     openSession: (sessionId) => router.go('session', { sessionId }),
     viewAll: () => router.go('sessions'),
+    viewStats: () => router.go('stats'),
     syncBoards: () => router.go('sync'),
     retry: () => loadHome(),
     async signOut() {
@@ -251,6 +256,34 @@ const homeActions = {
             showStatus(err.message, 'error');
         }
     },
+};
+
+// ---- Stats ----
+
+const newStats = () => ({ log: null, period: 'all', month: localToday().slice(0, 7), error: null });
+let statsRequest = 0;   // a newer request makes older answers stale
+
+/** Loads the log, or reloads it behind what's already shown. */
+async function loadStats() {
+    const token = ++statsRequest;
+    const update = (patch) => { if (token === statsRequest) state.set({ stats: { ...state.get().stats, ...patch } }); };
+    if (state.get().stats.error) update({ error: null });
+    try {
+        update({ log: await db.getClimbingLog() });
+    } catch (err) {
+        if (token !== statsRequest) return;
+        handleDbError(err);
+        if (!state.get().stats?.log) update({ error: err.message });
+    }
+}
+
+const statsActions = {
+    back: () => router.go('home'),
+    setPeriod: (period) => state.set({ stats: { ...state.get().stats, period } }),
+    setMonth: (month) => state.set({ stats: { ...state.get().stats, month } }),
+    openSession: (sessionId) => router.go('session', { sessionId }),
+    viewAll: () => router.go('sessions'),
+    retry: () => loadStats(),
 };
 
 // ---- Sync Boards ----
@@ -416,6 +449,7 @@ function reloadShownList() {
     if (!user) return;
     if (route.name === 'home') loadRecentSessions();
     if (route.name === 'sessions') loadSessionList({ refresh: !!sessionList.sessions });
+    if (route.name === 'stats') loadStats();
 }
 
 const sessionsActions = {
@@ -449,7 +483,7 @@ const sessionsActions = {
 };
 
 /**
- * Closes the session on screen. One opened from All Sessions goes back there
+ * Closes the session on screen. One opened from All Sessions or Stats goes back there
  * (Back and Save); one opened anywhere else goes to Home.
  */
 function leaveSession() {
@@ -457,7 +491,7 @@ function leaveSession() {
     const { key, leaving } = training || climbing;
     if (leaving) return;   // a second tap, before the first one's Back has happened
     patchDraft(key, { leaving: true }, { quiet: true });
-    router.leave(router.cameFrom('sessions') ? 'sessions' : 'home');
+    router.leave(['sessions', 'stats'].find(name => router.cameFrom(name)) || 'home');
 }
 
 // ---- Unsaved changes ----
@@ -1544,6 +1578,8 @@ function enterPatch(route, prev) {
         }
         case 'sync':
             return { climbing: null, addClimb: null, training: null, sync: newSync() };
+        case 'stats':   // coming back from a session keeps the period and the month
+            return { climbing: null, addClimb: null, training: null, stats: prev.name === 'session' && s.stats?.log ? s.stats : newStats() };
         case 'newTraining':
             return { training: newTrainingDraft(), climbing: null };
         case 'newClimbing':
@@ -1586,6 +1622,10 @@ function loadFor(route) {
         case 'sync':
             if (s.sync?.phase === 'start' && !s.sync.error) loadSync();
             break;
+        case 'stats':
+            if (!s.stats) state.set({ stats: newStats() });
+            loadStats();
+            break;
         case 'newClimbing':
             loadLocations();
             break;
@@ -1612,7 +1652,8 @@ function loadFor(route) {
 }
 
 let sessionScrollY = 0;
-let listScrollY = 0;
+let listScrollY = 0;   // All Sessions or Stats
+const isList = (route) => route.name === 'sessions' || route.name === 'stats';
 
 // Coming back from Boardsesh: its answer leaves the address before anything else reads it.
 const boardseshAnswer = boardsesh.takeAnswer();
@@ -1622,7 +1663,7 @@ router.start((route) => {
     const prev = state.get().route;
     if (prev.name === 'sync' && route.name !== 'sync') syncRun++;
     if (isClimbForm(route) && prev.name === 'session') sessionScrollY = window.scrollY;
-    if (route.name === 'session' && prev.name === 'sessions') listScrollY = window.scrollY;
+    if (route.name === 'session' && isList(prev)) listScrollY = window.scrollY;
 
     // A new session that just got its address (router.replace) stays where it is on the page.
     const { climbing, training } = state.get();
@@ -1634,7 +1675,7 @@ router.start((route) => {
     const sameRoute = prev.name === route.name && prev.params.sessionId === route.params.sessionId
         && prev.params.climbId === route.params.climbId;
     if (isClimbForm(prev) && route.name === 'session') window.scrollTo(0, sessionScrollY);
-    else if (prev.name === 'session' && route.name === 'sessions') window.scrollTo(0, listScrollY);
+    else if (prev.name === 'session' && isList(route)) window.scrollTo(0, listScrollY);
     else if (!sameRoute && !justSaved && !(isClimbForm(prev) && isClimbForm(route))) window.scrollTo(0, 0);
 
     if (state.get().user && !sameRoute) loadFor(route);
@@ -1675,8 +1716,9 @@ function onAuth({ user, cantConnect }) {
         // should bring back what was typed (Sign Out itself is only on Home,
         // where neither is open).
         listRequest++;   // an answer still on its way isn't stored
+        statsRequest++;
         state.set({ locations: null, exercises: null, tags: null, recentSessions: null, selectedLocation: '', homeError: null,
-                    sessionList: null });
+                    sessionList: null, stats: null });
     }
 }
 

@@ -10,7 +10,8 @@ A web app for logging bouldering and strength training from your phone at the gy
 - **Training sessions:** pick an exercise, then log each set with large reps and weight buttons. A "Last:" line shows what you did before.
 - **Quick logging:** climbs and sets are optional, so a session can be just a rating and notes.
 - **History:** every session by month, and you can edit or delete any of them.
-- **Ask your AI:** there are no charts in the app. Connect an AI, read-only, and ask it for graphs, pre-session briefs and analyses.
+- **Stats:** sends by week, month and grade, hardest sends, flash rate, tries, and the next grade to break into.
+- **Ask your AI:** connect an AI, read-only, and ask it for more graphs, pre-session briefs and analyses.
 
 It starts with two locations (Gym 1, Gym 2) and four exercises (Deadlift, Bench Press, Squat, Pull Up). [CUSTOMIZE.md](CUSTOMIZE.md) shows how to make them yours.
 

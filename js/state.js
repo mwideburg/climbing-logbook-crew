@@ -51,6 +51,10 @@ let state = {
     //   added (sessions made while saving, kept for trying again), open (keys of the groups whose climbs show), saved }. null = not open.
     sync: null,
 
+    // Stats: { log (every climbing session and climb, db.getClimbingLog; null = not loaded),
+    //   period (logic/stats.js), month (the calendar's, 'YYYY-MM'), error }. null = not open yet.
+    stats: null,
+
     // A connector asking for access: { id, name, redirectUrl, loading, busy, error }. null = none.
     approval: null,
 
