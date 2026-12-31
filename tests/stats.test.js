@@ -62,6 +62,27 @@ finish(async () => {
     byText('button', 'Try Again').click();
     check('and can be tried again', !!await until(() => $('.chart')));
 
+    // Tapping as fast as possible, with answers arriving late and the screen left halfway.
+    const seen = () => $('.stats__section').textContent + $('.stats__tiles').textContent;
+    const calm = seen();
+    for (let i = 0; i < 40; i++) {
+        $$('.stats .segmented__btn')[i % 4].click();
+        $$('.calendar__turn')[i % 2].click();
+    }
+    byText('button', 'All').click();
+    eq('fast tapping ends on the right numbers', seen(), calm);
+    for (let i = 0; i < 6; i++) {
+        location.hash = '#/';
+        await until(() => byText('button', 'Mission Stats'));
+        window.__delayNext = i % 2 ? 200 : 0;
+        byText('button', 'Mission Stats').click();
+        await sleep(i * 10);
+    }
+    await until(() => $('.chart'));
+    await sleep(400);
+    eq('so does opening and leaving it over and over', seen(), calm);
+    check('looking at stats never writes anything', window.__writes.length === 0, JSON.stringify(window.__writes));
+
     db.climbs.length = 0;
     location.hash = '#/';
     await until(() => byText('button', 'Mission Stats'));

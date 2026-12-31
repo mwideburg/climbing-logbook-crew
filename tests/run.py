@@ -6,7 +6,7 @@
 
 Each test gets its own page: a copy of index.html where supabase-js is replaced
 by fake-supabase.js (in memory) filled from seed.js (made-up data). Nothing
-reaches the real database. logic.test.js gets a page without the app.
+reaches the real database. logic.test.js and stress.test.js get a page without the app.
 
 If the browser isn't found, set BROWSER to its path.
 """
@@ -25,7 +25,7 @@ import threading
 
 TESTS = pathlib.Path(__file__).resolve().parent
 APP = TESTS.parent
-WITHOUT_APP = {'logic'}
+WITHOUT_APP = {'logic', 'stress'}
 BROWSERS = [
     'google-chrome', 'chromium', 'chromium-browser', 'microsoft-edge',
     r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe',

@@ -15,7 +15,10 @@ const isSent = (climb) => climb.sendStatus === 'Flash' || climb.sendStatus === '
 const vGrade = (grade) => (GRADES.includes(`V${grade?.v}`) ? `V${grade.v}` : '');
 
 /** Which climb it is: the same name on another board, or at another angle, is another climb. */
-const climbKey = (c) => [c.board, c.boardAngle, c.boulderName.trim().toLowerCase().replace(/\s+/g, ' ')].join('|');
+const climbKey = (c) => [c.board, c.boardAngle, c.boulderName.normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' ')].join('|');
+
+/** For sorting text. Ties always need a second key, or the result would depend on the order things arrived in. */
+const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
 /** Days between two 'YYYY-MM-DD' dates. */
 const daysApart = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / 86400000;
@@ -71,11 +74,27 @@ function changeTo(old, climb) {
 export function compare(ticks, logged, locations) {
     const climbs = ticks.map(climbFromTick);
     const byId = new Map(logged.filter(c => c.externalId).map(c => [c.externalId, c]));
-    const byHand = logged.filter(c => !c.externalId);
+    const byHand = logged.filter(c => !c.externalId).sort((a, b) => order(a.date, b.date) || order(a.climbId, b.climbId));
     const links = [], changes = [], fresh = [];
     let known = 0;
 
-    const incoming = climbs.filter(Boolean).sort((a, b) => Date.parse(a.climbedAt) - Date.parse(b.climbedAt));
+    const incoming = climbs.filter(Boolean)
+        .sort((a, b) => Date.parse(a.climbedAt) - Date.parse(b.climbedAt) || order(a.externalId, b.externalId));
+
+    // Logged by hand: the same climb with the same outcome. A day off is fine, as near midnight or a
+    // date typed later, but only for what has no match on the day itself. Each one matches a single
+    // tick, so a second go that day is still new.
+    const twins = new Map();
+    for (const apart of [0, 1]) {
+        for (const climb of incoming) {
+            if (byId.has(climb.externalId) || twins.has(climb)) continue;
+            const twin = byHand.find(c => climbKey(c) === climbKey(climb) && isSent(c) === isSent(climb) && daysApart(c.date, climb.date) === apart);
+            if (!twin) continue;
+            byHand.splice(byHand.indexOf(twin), 1);
+            twins.set(climb, twin);
+        }
+    }
+
     for (const climb of incoming) {
         const old = byId.get(climb.externalId);
         if (old) {
@@ -84,13 +103,9 @@ export function compare(ticks, logged, locations) {
             if (change) changes.push(change);
             continue;
         }
-        // Logged by hand: the same climb with the same outcome. A day off is fine, as near midnight or a
-        // date typed later. Each one matches a single tick, so a second go that day is still new.
-        const twins = byHand.filter(c => climbKey(c) === climbKey(climb) && isSent(c) === isSent(climb) && daysApart(c.date, climb.date) <= 1);
-        const twin = twins.find(c => c.date === climb.date) || twins[0];
+        const twin = twins.get(climb);
         if (twin) {
             known++;
-            byHand.splice(byHand.indexOf(twin), 1);
             links.push({ climbId: twin.climbId, externalId: climb.externalId, externalUpdatedAt: climb.externalUpdatedAt });
             continue;
         }
@@ -124,7 +139,7 @@ export function compare(ticks, logged, locations) {
 /** Where that board was climbed last, or ''. */
 function usualGym(board, logged, locations) {
     const last = logged.filter(c => c.board === board && locations.includes(c.location))
-        .sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+        .sort((a, b) => order(b.date, a.date) || order(b.climbId, a.climbId))[0];
     return last?.location || '';
 }
 

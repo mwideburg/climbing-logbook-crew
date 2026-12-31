@@ -27,6 +27,8 @@ const toIso = (ms) => new Date(ms).toISOString().slice(0, 10);
 export const addDays = (iso, n) => toIso(utc(iso) + n * DAY);
 export const gradeNumber = (grade) => GRADES.indexOf(grade);
 export const sent = (c) => c.sendStatus === 'Flash' || c.sendStatus === 'Send';
+/** The first day of a day's week, a Sunday. */
+const weekOf = (iso) => addDays(iso, -new Date(utc(iso)).getUTCDay());
 const byGrade = (a, b) => gradeNumber(b.grade) - gradeNumber(a.grade);
 
 /** '2026-12' and -1 -> '2026-11'. */
@@ -47,11 +49,14 @@ export function periodStart(period, today) {
 /** The same climb on another day: same name, on the same board and angle, or at the same gym. An unnamed one is only itself. */
 function climbKey(c) {
     if (/^Unnamed( V\d+)?$/.test(c.boulderName)) return c.climbId;
-    return [c.boulderName.trim().toLowerCase(), c.board || c.location, c.board ? c.boardAngle : ''].join('|');
+    return [c.boulderName.normalize('NFC').trim().toLowerCase().replace(/\s+/g, ' '), c.board || c.location, c.board ? c.boardAngle : ''].join('|');
 }
 
-const inOrder = (climbs) => [...climbs].sort((a, b) =>
-    a.date.localeCompare(b.date) || a.climbId.localeCompare(b.climbId, 'en', { numeric: true }));
+const before = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+/** IDs are a letter and a number, so the longer one is the later one. */
+const byId = (a, b) => a.length - b.length || before(a, b);
+/** Oldest first. The ID settles ties, so the order they arrived in never matters. */
+const inOrder = (climbs) => [...climbs].sort((a, b) => before(a.date, b.date) || byId(a.climbId, b.climbId));
 
 /**
  * Each different climb once: { climb (the row it was first sent in, or else the last try), date, sent,
@@ -80,7 +85,7 @@ export function hardest(climbs) {
 
 /** Sends per week, Sunday to Saturday, up to this week: [{ start, count, climbed, label }]. The label is the month, on its first week. */
 function perWeek(climbs, dates, today, count) {
-    const thisWeek = addDays(today, -new Date(utc(today)).getUTCDay());
+    const thisWeek = weekOf(today);
     let shown = '';
     return Array.from({ length: count }, (_, i) => {
         const start = addDays(thisWeek, (i - count + 1) * 7), end = addDays(start, 6);
@@ -161,15 +166,21 @@ export function stats(log, period, today) {
     const climbs = inOrder(log.climbs.filter(inPeriod)), sessions = log.sessions.filter(inPeriod);
     const dates = [...new Set(sessions.map(s => s.date))];
     const sends = climbs.filter(sent);
+    // Each climb once: the first send at the hardest grade it was logged with.
     const top = new Map();
-    for (const c of sends) if (!top.has(climbKey(c))) top.set(climbKey(c), c);
-    const weeks = perWeek(climbs, dates, today, { '3m': 13, '30d': 5 }[period] || 12);
+    for (const c of sends) {
+        const old = top.get(climbKey(c));
+        if (!old || byGrade(c, old) < 0) top.set(climbKey(c), c);
+    }
+    // Every week the period touches, so none of its sends is missing; at most twelve for a year or more.
+    const touched = start ? (utc(weekOf(today)) - utc(weekOf(start))) / (7 * DAY) + 1 : 12;
+    const weeks = perWeek(climbs, dates, today, period === 'year' ? Math.min(touched, 12) : touched);
     return {
         sends: sends.length, days: dates.length, sessions: sessions.length,
         flashes: climbs.filter(c => c.sendStatus === 'Flash').length,
         hardest: hardest(climbs),
         weeks, weeksClimbed: weeks.filter(w => w.climbed).length,
-        top: [...top.values()].reverse().sort((a, b) => byGrade(a, b) || (b.sendStatus === 'Flash') - (a.sendStatus === 'Flash')).slice(0, 10),
+        top: inOrder([...top.values()]).reverse().sort((a, b) => byGrade(a, b) || (b.sendStatus === 'Flash') - (a.sendStatus === 'Flash')).slice(0, 10),
         // A climb counts in the period it was sent in, with the tries it took before that.
         grades: perGrade(climbs, boulders(log.climbs).filter(inPeriod)),
         months: perMonth(climbs, dates, today),
@@ -181,7 +192,7 @@ export function stats(log, period, today) {
 /** A month's calendar: { blanks (days before the 1st, from Sunday), days: [{ date, day, sessionId (the last session that day) or null }], climbed }. */
 export function calendar(sessions, month) {
     const [y, m] = month.split('-').map(Number);
-    const byDate = new Map([...sessions].sort((a, b) => a.sessionId.localeCompare(b.sessionId, 'en', { numeric: true })).map(s => [s.date, s.sessionId]));
+    const byDate = new Map([...sessions].sort((a, b) => byId(a.sessionId, b.sessionId)).map(s => [s.date, s.sessionId]));
     const days = Array.from({ length: new Date(Date.UTC(y, m, 0)).getUTCDate() }, (_, i) => {
         const date = `${month}-${String(i + 1).padStart(2, '0')}`;
         return { date, day: i + 1, sessionId: byDate.get(date) || null };

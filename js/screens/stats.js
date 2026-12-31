@@ -71,7 +71,7 @@ function overview(s) {
         h('p', { class: 'stats__hero' }, count(s.sends, 'send'), h('span', { class: 'stats__over' }, ' over '), count(s.days, 'day')),
         columnChart(s.weeks.map(w => ({ label: w.label, value: w.count, text: w.count ? String(w.count) : '' })),
             { label: `Sends per week: ${s.weeks.map(w => `week of ${formatShortDate(w.start, w.start)}, ${w.count}`).join('; ')}` }),
-        h('p', { class: 'stats__text' }, `Sends per week. You climbed in ${s.weeksClimbed} of the last ${s.weeks.length} weeks.`),
+        h('p', { class: 'stats__text' }, s.weeks.length === 1 ? 'Sends this week.' : `Sends per week. You climbed in ${s.weeksClimbed} of the last ${s.weeks.length} weeks.`),
         h('div', { class: 'stats__tiles' },
             tile(s.sessions, s.sessions === 1 ? 'Session' : 'Sessions'), tile(s.flashes, s.flashes === 1 ? 'Flash' : 'Flashes'), tile(hardestText(s.hardest), 'Hardest')),
         s.estimated && h('p', { class: 'stats__text' }, '~ marks a grade that comes from a tag color.'));

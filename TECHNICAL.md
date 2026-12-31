@@ -174,6 +174,7 @@ Answers can arrive late or out of order, so each kind of load has a counter or a
 - **Sends** count rows. **Flash rate, tries and Next Grade** count each different climb once (`boulders`), however many days it took. Climbs with only repeats are left out of those, because how they were first sent isn't known.
 - **Next Grade** always uses the whole log: a grade counts as yours after three different sends.
 - **Grades from a tag color** count like any others, but are marked with `~` and have their own color in the Grades chart.
+- **The same log always gives the same numbers.** Every sort settles ties by ID, and dates are counted in UTC, so neither the order of the rows nor the time zone matters. `tests/stress.test.js` checks this on 300 random logs, the same ones every run.
 - **Charts** are SVG, sized with attributes, because styles are never inline (rule 5).
 
 ## Saving and deleting
