@@ -601,6 +601,17 @@
 }
 .chip--on { background: var(--frame); color: var(--on-color); }
 
+/* ---- Charts (components/charts.js) ---- */
+.segmented--4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.chart { display: block; width: 100%; height: auto; font-family: var(--font-console); font-variant-numeric: tabular-nums; }
+.chart__bar { fill: var(--orange); }
+.chart__bar--second { fill: var(--blue); }
+.chart__none { fill: var(--border); }
+.chart__axis { stroke: var(--border); }
+.chart__value { fill: var(--ink); font-size: 15px; font-weight: 500; }
+.chart__grade { fill: var(--ink); font-size: 17px; font-weight: 600; }
+.chart__label { fill: var(--muted); font-size: 14px; text-transform: uppercase; }
+
 /* ---- Very small phones ---- */
 @media (max-width: 359px) {
     .segmented__btn { font-size: 16px; letter-spacing: 0; }

@@ -7,6 +7,7 @@ import { earned, mayBeHardest, achievement } from '../js/logic/achievements.js';
 import { withRules, gradeText, climbDetails } from '../js/logic/climb-rules.js';
 import { CLIMB_FIELDS, validate, toRow } from '../js/fields.js';
 import { climbFromTick, compare, withGym, syncProblem } from '../js/logic/board-sync.js';
+import { stats, boulders, nextGrade, mostSends, calendar, periodStart, addMonths, hardest } from '../js/logic/stats.js';
 import { eq, finish } from './helpers.js';
 
 finish(() => {
@@ -123,4 +124,42 @@ finish(() => {
     r = news([tick('a', { climb: { name: null } }), tick('b', { climb: { board: { type: 'woods' } } })], [log()]);
     eq('sync: counts what has no place here', [r.leftOut, r.groups.length], [2, 0]);
     eq('sync: the usual gym', news([tick('z', { climb: { name: 'New One' } })], [log({ date: '2026-12-01', location: 'Gym 2' }), log({ date: '2026-12-05' }), log({ date: '2026-12-09', location: 'Closed Gym' })]).groups[0].gym, 'Gym 1');
+
+    statsChecks();
 });
+
+function statsChecks() {
+    let n = 0;
+    const c = (date, grade, sendStatus = 'Send', more = {}) => ({ climbId: `C${++n}`, sessionId: `S${date}`, date, location: 'Gym 1', boulderName: `Climb ${n}`,
+        grade, gradeEstimated: false, tagColor: null, board: null, boardAngle: null, sendStatus, attempts: 1, isRepeat: false, ...more });
+    const at = (climbs, period = 'all', today = '2026-12-30') =>
+        stats({ climbs, sessions: [...new Set(climbs.map(x => x.date))].map(date => ({ sessionId: `S${date}`, date, location: 'Gym 1' })) }, period, today);
+    const same = { boulderName: 'Long One', board: 'Kilter', boardAngle: 40 };
+    const long = [c('2026-11-20', 'V10', 'Attempt', { ...same, attempts: 3 }), c('2026-12-28', 'V10', 'Send', { ...same, attempts: 2 }), c('2026-12-29', 'V10', 'Send', { ...same, isRepeat: true })];
+    eq('stats: periods', ['all', 'year', '3m', '30d'].map(p => periodStart(p, '2026-12-30')), [null, '2026-01-01', '2026-10-02', '2026-12-01']);
+    eq('stats: months across a year', [addMonths('2026-12', 1), addMonths('2026-01', -1)], ['2027-01', '2025-12']);
+    eq('stats: a climb over several days counts once, with every try up to the send', boulders(long).map(b => [b.sent, b.flashed, b.tries, b.date]), [[true, false, 5, '2026-12-28']]);
+    eq('stats: another angle is another climb', boulders([long[0], { ...long[0], climbId: 'X', boardAngle: 20 }]).length, 2);
+    eq('stats: unnamed climbs are never the same one', boulders([c('2026-12-01', 'V5', 'Send', { boulderName: 'Unnamed V5' }), c('2026-12-02', 'V5', 'Send', { boulderName: 'Unnamed V5' })]).length, 2);
+    let r2 = at([...long, c('2026-12-29', 'V2', 'Flash'), c('2025-12-30', 'V9')]);
+    eq('stats: totals', [r2.sends, r2.days, r2.flashes, r2.hardest], [4, 4, 1, { grade: 'V10', estimated: false }]);
+    eq('stats: grades run from hardest to easiest, by number', r2.grades.map(g => g.grade), ['V10', 'V9', 'V8', 'V7', 'V6', 'V5', 'V4', 'V3', 'V2']);
+    eq('stats: tries and flash rate', [r2.grades[0].tries, r2.grades[0].flashRate, r2.grades[8].flashRate, r2.grades[3].flashRate], [5, 0, 1, null]);
+    eq('stats: at most twelve months', [r2.months.length, r2.months[0].month, r2.months[11].hardest.grade], [12, '2026-01', 'V10']);
+    eq('stats: a top send shows once', r2.top.map(x => x.grade), ['V10', 'V9', 'V2']);
+    r2 = at([...long, c('2025-12-30', 'V9')], '30d');
+    eq('stats: a period leaves out the rest, but not earlier tries', [r2.sends, r2.hardest.grade, r2.grades[0].tries, r2.weeks.length], [2, 'V10', 5, 5]);
+    eq('stats: weeks start on Sunday', [at(long).weeks.at(-1).start, at(long).weeks.at(-1).count], ['2026-12-27', 2]);
+    const tag = c('2026-12-01', 'V7', 'Send', { gradeEstimated: true });
+    eq('stats: a hardest grade only from a tag is marked', [hardest([tag]).estimated, hardest([tag, c('2026-12-01', 'V7')]).estimated, hardest([])], [true, false, null]);
+    const threes = [1, 2, 3].map(() => c('2026-12-01', 'V3'));
+    let goal = nextGrade([...threes, c('2026-12-01', 'V5'), c('2026-12-02', 'V4', 'Attempt', { attempts: 4 })]);
+    eq('stats: the next grade follows three different sends', [goal.solid, goal.grade, goal.sent, goal.open.map(x => x.tries)], ['V3', 'V4', 0, [4]]);
+    goal = nextGrade(threes.slice(1));
+    eq('stats: or is the one closest to three', [goal.solid, goal.grade, goal.sent], [null, 'V3', 2]);
+    eq('stats: no goal without a send, or past V15', [nextGrade([]), nextGrade([1, 2, 3].map(() => c('2026-12-01', 'V15')))], [null, null]);
+    eq('stats: what most sends are', [mostSends(at(threes).grades), mostSends(at([threes[0], c('2026-12-01', 'V1')]).grades), mostSends([])], ['Most of your sends are V3', 'Most of your sends are V1 and V3', '']);
+    const cal = calendar([{ sessionId: 'S999', date: '2026-02-03' }, { sessionId: 'S1000', date: '2026-02-03' }], '2026-02');
+    eq('stats: calendar', [cal.blanks, cal.days.length, cal.climbed, cal.days[2].sessionId], [0, 28, 1, 'S1000']);
+    eq('route #/stats', parse('#/stats'), { name: 'stats', params: {} });
+}
