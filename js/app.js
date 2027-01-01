@@ -32,6 +32,10 @@ import * as sessionsScreen from './screens/sessions.js';
 import * as approveScreen from './screens/approve.js';
 import * as syncScreen from './screens/sync.js';
 import * as statsScreen from './screens/stats.js';
+import * as cardioScreen from './screens/cardio.js';
+import * as workoutScreen from './screens/workout.js';
+import * as cardioSetupScreen from './screens/cardio-setup.js';
+import { newestFirst, settingsProblem } from './logic/cardio.js';
 import { compare, withGym, syncProblem } from './logic/board-sync.js';
 import { withRules } from './logic/climb-rules.js';
 
@@ -88,6 +92,19 @@ function render(s) {
             break;
         case 'stats':
             if (s.stats) statsScreen.render(root, { today: localToday(), stats: s.stats }, statsActions);
+            break;
+        case 'cardio':
+            if (s.cardio) cardioScreen.render(root, { today: localToday(), cardio: s.cardio }, cardioActions);
+            break;
+        case 'workout':
+            if (s.workout) workoutScreen.render(root, { today: localToday(), workout: s.workout, settings: s.cardio?.settings }, workoutActions);
+            break;
+        case 'cardioSetup':
+            if (s.cardio) {
+                cardioSetupScreen.render(root, {
+                    today: localToday(), settings: s.cardio.settings, setup: s.cardio.setup, address: db.cardioAddress,
+                }, cardioSetupActions);
+            }
             break;
         case 'newTraining':
             if (s.training) renderTraining(s);
@@ -245,6 +262,7 @@ const homeActions = {
     openSession: (sessionId) => router.go('session', { sessionId }),
     viewAll: () => router.go('sessions'),
     viewStats: () => router.go('stats'),
+    viewCardio: () => router.go('cardio'),
     syncBoards: () => router.go('sync'),
     retry: () => loadHome(),
     async signOut() {
@@ -284,6 +302,140 @@ const statsActions = {
     openSession: (sessionId) => router.go('session', { sessionId }),
     viewAll: () => router.go('sessions'),
     retry: () => loadStats(),
+};
+
+// ---- Cardio ----
+
+const newSetup = () => ({ busy: false, error: null, newKey: null });
+const newCardio = () => ({ workouts: null, settings: null, measure: 'miles', shown: 10, missing: false, error: null, setup: newSetup() });
+let cardioRequest = 0, workoutRequest = 0;   // a newer request makes older answers stale
+
+const updateCardio = (patch) => { const { cardio } = state.get(); if (cardio) state.set({ cardio: { ...cardio, ...patch } }); };
+const updateSetup = (patch) => updateCardio({ setup: { ...state.get().cardio?.setup, ...patch } });
+const updateWorkout = (patch) => { const { workout } = state.get(); if (workout) state.set({ workout: { ...workout, ...patch } }); };
+
+/** Loads the workouts and settings, or reloads them behind what's already shown. */
+async function loadCardio() {
+    const token = ++cardioRequest;
+    const { error, missing } = state.get().cardio;
+    if (error || missing) updateCardio({ error: null, missing: false });
+    try {
+        const [workouts, settings] = await Promise.all([db.getWorkouts(), db.getCardioSettings()]);
+        if (token === cardioRequest) updateCardio({ workouts: newestFirst(workouts), settings });
+    } catch (err) {
+        if (token !== cardioRequest) return;
+        if (db.cardioMissing(err)) {
+            updateCardio({ missing: true });
+            return;
+        }
+        handleDbError(err);
+        if (!state.get().cardio?.workouts) updateCardio({ error: err.message });
+    }
+}
+
+/** The settings alone, for a workout or Cardio Setup opened from a link. */
+async function loadCardioSettings() {
+    const token = ++cardioRequest;
+    updateSetup({ error: null });
+    try {
+        const settings = await db.getCardioSettings();
+        if (token === cardioRequest) updateCardio({ settings });
+    } catch (err) {
+        if (token !== cardioRequest) return;
+        handleDbError(err);
+        updateSetup({ error: err.message });
+    }
+}
+
+async function loadWorkout() {
+    const token = ++workoutRequest;
+    const { workoutId, error } = state.get().workout;
+    if (error) updateWorkout({ error: null });
+    try {
+        const item = await db.getWorkout(workoutId);
+        if (token === workoutRequest) updateWorkout(item ? { item } : { notFound: true });
+    } catch (err) {
+        if (token !== workoutRequest) return;
+        handleDbError(err);
+        updateWorkout({ error: err.message });
+    }
+}
+
+/** Saves a change to the workout on screen, and shows it in the list too. */
+async function changeWorkout(change) {
+    const { workoutId, busy } = state.get().workout;
+    if (busy) return;
+    updateWorkout({ busy: true });
+    try {
+        await db.changeWorkout(workoutId, change);
+        const { workout, cardio } = state.get();
+        if (workout?.workoutId === workoutId) updateWorkout({ item: { ...workout.item, ...change } });
+        if (cardio?.workouts) updateCardio({ workouts: cardio.workouts.map(w => (w.workoutId === workoutId ? { ...w, ...change } : w)) });
+        showStatus('Saved');
+    } catch (err) {
+        handleDbError(err);
+    }
+    if (state.get().workout?.workoutId === workoutId) updateWorkout({ busy: false });
+}
+
+const cardioActions = {
+    back: () => router.go('home'),
+    setup: () => router.go('cardioSetup'),
+    open: (workoutId) => router.go('workout', { workoutId }),
+    setMeasure: (measure) => updateCardio({ measure }),
+    showMore: () => updateCardio({ shown: state.get().cardio.shown + 20 }),
+    retry: () => loadCardio(),
+};
+
+const workoutActions = {
+    back: () => router.leave('cardio'),
+    setup: () => router.go('cardioSetup'),
+    setActivity: (activity) => changeWorkout({ activity }),
+    setCounted: (counted) => changeWorkout({ counted }),
+    retry: () => loadWorkout(),
+};
+
+const cardioSetupActions = {
+    back() {
+        const { workout } = state.get();
+        const from = workout && { workoutId: workout.workoutId };
+        if (from && router.cameFrom('workout', from)) router.leave('workout', from);
+        else router.leave('cardio');
+    },
+    async save(values) {
+        const problem = settingsProblem(values, localToday());
+        if (problem) return showStatus(problem, 'error');
+        const { settings } = state.get().cardio;
+        updateCardio({ settings: { ...settings, ...values }, setup: { ...state.get().cardio.setup, busy: true } });
+        try {
+            await db.saveCardioSettings(values);
+            showStatus('Saved');
+        } catch (err) {
+            handleDbError(err);
+        }
+        updateSetup({ busy: false });
+    },
+    async makeKey() {
+        if (state.get().cardio.setup.busy) return;
+        updateSetup({ busy: true });
+        try {
+            const { key, keyMadeAt } = await db.makePhoneKey();
+            updateCardio({ settings: { ...state.get().cardio?.settings, keyMadeAt } });
+            updateSetup({ newKey: key });
+        } catch (err) {
+            handleDbError(err);
+        }
+        updateSetup({ busy: false });
+    },
+    async copy(text) {
+        try {
+            await navigator.clipboard.writeText(text);
+            showStatus('Copied');
+        } catch {
+            showStatus('Couldn’t copy. Press and hold the text instead.', 'error');
+        }
+    },
+    retry: () => loadCardioSettings(),
 };
 
 // ---- Sync Boards ----
@@ -1580,6 +1732,16 @@ function enterPatch(route, prev) {
             return { climbing: null, addClimb: null, training: null, sync: newSync() };
         case 'stats':   // coming back from a session keeps the period and the month
             return { climbing: null, addClimb: null, training: null, stats: prev.name === 'session' && s.stats?.log ? s.stats : newStats() };
+        case 'cardio':
+            return { climbing: null, addClimb: null, training: null, workout: null, cardio: { ...(s.cardio || newCardio()), setup: newSetup() } };
+        case 'cardioSetup':
+            return { climbing: null, addClimb: null, training: null, cardio: { ...(s.cardio || newCardio()), setup: newSetup() } };
+        case 'workout': {
+            const { workoutId } = route.params;
+            const same = s.workout?.workoutId === workoutId && s.workout.item;   // back from Cardio Setup
+            return { climbing: null, addClimb: null, training: null, cardio: { ...(s.cardio || newCardio()), setup: newSetup() },
+                     workout: same ? s.workout : { workoutId, item: null, busy: false, error: null, notFound: false } };
+        }
         case 'newTraining':
             return { training: newTrainingDraft(), climbing: null };
         case 'newClimbing':
@@ -1626,6 +1788,16 @@ function loadFor(route) {
             if (!s.stats) state.set({ stats: newStats() });
             loadStats();
             break;
+        case 'cardio':
+            if (!s.cardio) state.set({ cardio: newCardio() });
+            loadCardio();
+            break;
+        case 'cardioSetup':
+        case 'workout':
+            if (!s.cardio) state.set({ cardio: newCardio() });
+            if (!state.get().cardio.settings) loadCardioSettings();
+            if (route.name === 'workout' && !s.workout?.item) loadWorkout();
+            break;
         case 'newClimbing':
             loadLocations();
             break;
@@ -1653,6 +1825,7 @@ function loadFor(route) {
 
 let sessionScrollY = 0;
 let listScrollY = 0;   // All Sessions or Stats
+let cardioScrollY = 0;
 const isList = (route) => route.name === 'sessions' || route.name === 'stats';
 
 // Coming back from Boardsesh: its answer leaves the address before anything else reads it.
@@ -1664,6 +1837,7 @@ router.start((route) => {
     if (prev.name === 'sync' && route.name !== 'sync') syncRun++;
     if (isClimbForm(route) && prev.name === 'session') sessionScrollY = window.scrollY;
     if (route.name === 'session' && isList(prev)) listScrollY = window.scrollY;
+    if (route.name === 'workout' && prev.name === 'cardio') cardioScrollY = window.scrollY;
 
     // A new session that just got its address (router.replace) stays where it is on the page.
     const { climbing, training } = state.get();
@@ -1673,9 +1847,10 @@ router.start((route) => {
     state.set({ route, ...enterPatch(route, prev) });
 
     const sameRoute = prev.name === route.name && prev.params.sessionId === route.params.sessionId
-        && prev.params.climbId === route.params.climbId;
+        && prev.params.climbId === route.params.climbId && prev.params.workoutId === route.params.workoutId;
     if (isClimbForm(prev) && route.name === 'session') window.scrollTo(0, sessionScrollY);
     else if (prev.name === 'session' && isList(route)) window.scrollTo(0, listScrollY);
+    else if (prev.name === 'workout' && route.name === 'cardio') window.scrollTo(0, cardioScrollY);
     else if (!sameRoute && !justSaved && !(isClimbForm(prev) && isClimbForm(route))) window.scrollTo(0, 0);
 
     if (state.get().user && !sameRoute) loadFor(route);
@@ -1717,8 +1892,10 @@ function onAuth({ user, cantConnect }) {
         // where neither is open).
         listRequest++;   // an answer still on its way isn't stored
         statsRequest++;
+        cardioRequest++;
+        workoutRequest++;
         state.set({ locations: null, exercises: null, tags: null, recentSessions: null, selectedLocation: '', homeError: null,
-                    sessionList: null, stats: null });
+                    sessionList: null, stats: null, cardio: null, workout: null });
     }
 }
 

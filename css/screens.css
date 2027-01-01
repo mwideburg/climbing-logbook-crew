@@ -178,3 +178,48 @@
 .calendar__day { width: 40px; max-width: 100%; height: 44px; padding: 0; display: flex; align-items: center; justify-content: center; border: 0; border-radius: 12px; background: transparent; font-size: 17px; color: var(--muted); }
 .calendar__day--today { box-shadow: inset 0 0 0 2px var(--gold); }
 .calendar__day--on { background: var(--orange); color: var(--on-color); font-weight: 700; }
+
+/* ---- Cardio ---- */
+.stats__tiles--two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.stats__tiles--two .stats__tile:nth-child(2):not(:last-child) { border-radius: 0 24px 0 0; }
+.stats__tiles--two .stats__tile:nth-child(4) { border-radius: 0 0 24px 0; }
+
+.week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.week__day { height: 44px; display: flex; align-items: center; justify-content: center; border-radius: 4px; background: var(--surface); font-family: var(--font-console); font-size: 18px; color: var(--muted); }
+.week__day:first-child { border-radius: 22px 4px 4px 22px; }
+.week__day:last-child { border-radius: 4px 22px 22px 4px; }
+.week__day--on { background: var(--orange); color: var(--on-color); font-weight: 700; }
+.week__day--future { opacity: 0.5; }
+
+.workout-row {
+    width: 100%; min-height: 64px; padding: 8px 14px 8px 0; display: flex; align-items: center; gap: 12px;
+    border: 0; background: var(--surface); color: var(--ink); text-align: left; overflow: hidden;
+}
+.workout-row:first-child { border-top-right-radius: 24px; }
+.workout-row:last-child { border-bottom-right-radius: 24px; }
+.workout-row:not(.workout-row--still):active { background: var(--surface-press); }
+.workout-row__marker { align-self: stretch; margin: -8px 0; width: 10px; flex-shrink: 0; background: var(--orange); }
+.workout-row__marker--hike { background: var(--gold); }
+.workout-row__marker--run { background: var(--blue); }
+.workout-row__marker--ride { background: var(--rust); }
+.workout-row__text { flex-grow: 1; min-width: 0; display: flex; flex-direction: column; }
+.workout-row__name { font-family: var(--font-console); font-size: 19px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; }
+.workout-row__detail { font-family: var(--font-sans); font-size: 14px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
+.workout-row__side { display: flex; flex-direction: column; align-items: flex-end; font-size: 19px; white-space: nowrap; }
+.workout-row--out { opacity: 0.6; }
+
+.heart-line, .route-line { fill: none; stroke: var(--gold); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.heart-dot { fill: var(--gold); }
+.route-line { stroke: var(--orange); stroke-width: 3; }
+.route-start { fill: var(--surface); stroke: var(--ink); stroke-width: 3; }
+.route-end { fill: var(--ink); }
+/* The harder the zone, the stronger the color. */
+.zone-band { fill: var(--rust); }
+.zone-band--1 { opacity: 0.12; }
+.zone-band--2 { opacity: 0.24; }
+.zone-band--3 { opacity: 0.38; }
+.zone-band--4 { opacity: 0.54; }
+.zone-band--5 { opacity: 0.72; }
+
+.copyable { padding: 12px; background: var(--surface); border-radius: var(--radius-input); font-size: 15px; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
+.copyable__btn { align-self: flex-start; }

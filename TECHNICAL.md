@@ -139,6 +139,9 @@ Sign-in is by email and password. supabase-js keeps it in the browser's local st
 | `#/` | Home |
 | `#/sessions` | All Sessions |
 | `#/stats` | Stats |
+| `#/cardio` | Cardio |
+| `#/cardio/setup` | Cardio Setup |
+| `#/cardio/<workoutId>` | One hike, run or ride |
 | `#/climbing/new`, `#/training/new` | A new session |
 | `#/session/<id>` | A saved session of either type |
 | `#/session/<id>/climb/new` | Add Climb |
@@ -364,3 +367,15 @@ Backups are the user's job and are never committed, because forks are public. Wh
 
 - **Don't delete a session in order to replace it.** That also deletes its climbs or sets.
 - **Restore `locations` and `exercises` first, then `sessions`, then `climbs` and `training`,** because each step refers to the one before.
+
+## Cardio
+
+[CARDIO.md](CARDIO.md) has the setup. Health Auto Export on the user's iPhone posts workouts to the `cardio` Edge Function, which converts them and calls `cardio_save` in the database (`add-cardio.sql`).
+
+- **The phone's key:** the app makes it and stores only its SHA-256. `cardio_save` checks it on every call, before the function reads the request. Only the service role may run `cardio_save`, and nothing else in the function uses that role.
+- **Sending again is safe:** workouts are upserted on Apple Health's ID. An activity changed in the app, and `counted`, are kept, and missing data never erases what's there.
+- **Size:** heart rate is thinned to 1,500 readings and a route to 2,000 points. The list loads neither.
+- **Recorded twice:** `copies()` in `logic/cardio.js` leaves out workouts that overlap. Nothing in the database changes.
+- **Routes are personal data.** They're drawn as a shape: map tiles would tell a map service where the user lives. Tests and previews use made-up ones.
+- **Tests:** `tests/cardio.test.js`, `tests/cardio-logic.test.js`, and the database and function together in `tests/cardio/cardio.mjs`, which needs the same packages as `tests/voice`:
+  `node --experimental-strip-types tests/cardio/cardio.mjs`

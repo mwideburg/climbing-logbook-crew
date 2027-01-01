@@ -55,6 +55,13 @@ let state = {
     //   period (logic/stats.js), month (the calendar's, 'YYYY-MM'), error }. null = not open yet.
     stats: null,
 
+    // Cardio: { workouts (without heart and route, newest first; null = not loaded), settings
+    //   ({ weeklyDays, birthYear, maxHr, keyMadeAt }; null = not loaded), measure, shown, missing, error,
+    //   setup: { busy, error, newKey } }. Kept between its three screens. null = not open yet.
+    // workout: the one on screen: { workoutId, item, busy, error, notFound }.
+    cardio: null,
+    workout: null,
+
     // A connector asking for access: { id, name, redirectUrl, loading, busy, error }. null = none.
     approval: null,
 

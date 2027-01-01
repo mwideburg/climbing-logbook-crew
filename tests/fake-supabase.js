@@ -18,7 +18,7 @@
 // Like the real one, a query without a sign-in is still sent, as a visitor: it
 // finds no rows and reports no error. __queries marks those with visitor: true.
 
-const KEYS = { sessions: 'session_id', climbs: 'climb_id', training: 'training_id', locations: 'name', exercises: 'name', tag_colors: 'color' };
+const KEYS = { sessions: 'session_id', climbs: 'climb_id', training: 'training_id', locations: 'name', exercises: 'name', tag_colors: 'color', cardio_workouts: 'workout_id', cardio_settings: 'id' };
 const db = {};
 for (const t of Object.keys(KEYS)) db[t] = structuredClone((window.__seed || {})[t] || []);
 window.__db = db;

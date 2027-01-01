@@ -352,6 +352,63 @@ export async function getClimbingLog() {
     };
 }
 
+// ---- Cardio (add-cardio.sql) ----
+
+/** Where the phone sends workouts: the cardio function. */
+export const cardioAddress = configProblem ? '' : `${new URL(supabaseUrl.trim()).origin}/functions/v1/cardio`;
+
+const WORKOUT_COLUMNS = 'workout_id, activity, counted, date, started_at, ended_at, seconds, meters, climb_meters, avg_hr, max_hr, indoor, source';
+
+const rowToWorkout = r => ({
+    workoutId: r.workout_id, activity: r.activity, counted: r.counted, date: r.date, startedAt: r.started_at, endedAt: r.ended_at,
+    seconds: r.seconds, meters: r.meters, climbMeters: r.climb_meters, avgHr: r.avg_hr, maxHr: r.max_hr, indoor: !!r.indoor, source: r.source,
+    hasHeart: r.avg_hr !== null,
+});
+
+/** Every workout, without its heart rate line and route: those are big, and only one is shown at a time. */
+export async function getWorkouts() {
+    return (await all('Failed to load your cardio', () => sb.from('cardio_workouts').select(WORKOUT_COLUMNS).order('workout_id'))).map(rowToWorkout);
+}
+
+/** One workout with its heart rate line and route, or null. */
+export async function getWorkout(workoutId) {
+    const row = await run('Failed to load the workout',
+        sb.from('cardio_workouts').select(`${WORKOUT_COLUMNS}, heart, route`).eq('workout_id', workoutId).maybeSingle());
+    return row && { ...rowToWorkout(row), heart: row.heart?.length ? row.heart : null, route: row.route?.length > 1 ? row.route : null };
+}
+
+/** { weeklyDays, birthYear, maxHr, keyMadeAt }. */
+export async function getCardioSettings() {
+    const row = await run('Failed to load your cardio settings',
+        sb.from('cardio_settings').select('weekly_days, birth_year, max_hr, key_made_at').eq('id', 1).maybeSingle());
+    return { weeklyDays: row?.weekly_days ?? 2, birthYear: row?.birth_year ?? null, maxHr: row?.max_hr ?? null, keyMadeAt: row?.key_made_at ?? null };
+}
+
+/** True when an error means add-cardio.sql hasn't been run. */
+export const cardioMissing = err => ['PGRST205', '42P01'].includes(err?.code);
+
+/** A change made in the app is kept when the phone sends the workout again. */
+export async function changeWorkout(workoutId, { activity, counted }) {
+    const patch = activity === undefined ? { counted } : { activity, activity_fixed: true };
+    const rows = await run('Failed to save the workout', sb.from('cardio_workouts').update(patch).eq('workout_id', workoutId).select('workout_id'));
+    if (!rows.length) throw new DbError('Failed to save the workout: it isn’t in your log');
+}
+
+export async function saveCardioSettings({ weeklyDays, birthYear, maxHr }) {
+    await run('Failed to save your settings', sb.from('cardio_settings')
+        .upsert({ id: 1, weekly_days: weeklyDays, birth_year: birthYear, max_hr: maxHr }, { onConflict: 'id' }));
+}
+
+/** Makes the phone's key and returns it. Only its fingerprint is stored, so it can't be read back later. */
+export async function makePhoneKey() {
+    const text = (bytes, chars) => [...bytes].map(chars).join('');
+    const key = `log_${text(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, '0'))}`;
+    const hash = text(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key))), b => b.toString(16).padStart(2, '0'));
+    const keyMadeAt = new Date().toISOString();
+    await run('Failed to save the key', sb.from('cardio_settings').upsert({ id: 1, key_hash: hash, key_made_at: keyMadeAt }, { onConflict: 'id' }));
+    return { key, keyMadeAt };
+}
+
 // ---- Writes ----
 // Callers check the object with fields.validate() first, so they can show the
 // message; the database's own constraints are the backstop.

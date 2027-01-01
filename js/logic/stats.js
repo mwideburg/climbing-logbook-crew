@@ -28,7 +28,7 @@ export const addDays = (iso, n) => toIso(utc(iso) + n * DAY);
 export const gradeNumber = (grade) => GRADES.indexOf(grade);
 export const sent = (c) => c.sendStatus === 'Flash' || c.sendStatus === 'Send';
 /** The first day of a day's week, a Sunday. */
-const weekOf = (iso) => addDays(iso, -new Date(utc(iso)).getUTCDay());
+export const weekOf = (iso) => addDays(iso, -new Date(utc(iso)).getUTCDay());
 const byGrade = (a, b) => gradeNumber(b.grade) - gradeNumber(a.grade);
 
 /** '2026-12' and -1 -> '2026-11'. */

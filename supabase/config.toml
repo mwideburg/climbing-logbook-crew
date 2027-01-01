@@ -1,3 +1,6 @@
 # Only for deploying with the Supabase CLI. VOICE.md has the steps for the website.
 [functions.logbook]
 verify_jwt = false   # the function checks the sign-in itself (withSupabase)
+
+[functions.cardio]
+verify_jwt = false   # the database checks the phone's key (cardio_save)
