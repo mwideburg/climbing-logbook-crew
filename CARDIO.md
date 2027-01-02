@@ -77,7 +77,8 @@ Use **Manual Upload** again with older dates, **two weeks at a time**: routes ar
 ## Good to know
 
 - **Timing:** a workout has to reach Apple Health on your iPhone first, which can take a few minutes after you stop your watch. If one is missing, tap **Sync Cardio** again.
-- **What's kept:** hikes, runs and bike rides. Anything else is skipped.
+- **What's kept:** hikes, runs, bike rides, walks and workouts your watch calls Other. Anything else is skipped.
+- **Walks and Other** don't count toward your goal or totals. If one was really a hike, run or ride, open it and change its **Activity**. It then counts, and stays changed.
 - **Bike rides:** outdoor ones are called Mountain Bike and indoor ones Bike Ride. Change a single one on its page, and it stays changed.
 - **Recorded in two apps:** overlapping workouts count once. The one with heart rate wins.
 - **Zones:** the max is estimated as 208 minus 0.7 times your age, which can be off by 10 or more. If you know yours, enter it in Cardio Setup.

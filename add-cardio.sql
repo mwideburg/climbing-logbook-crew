@@ -16,7 +16,7 @@ end $$;
 
 create table if not exists public.cardio_workouts (
   workout_id      text primary key check (length(workout_id) between 1 and 100),   -- Apple Health's ID
-  activity        text not null check (activity in ('hike', 'run', 'mtb', 'ride')),
+  activity        text not null check (activity in ('hike', 'run', 'mtb', 'ride', 'walk', 'other')),
   activity_fixed  boolean not null default false,   -- changed in the app, so sending it again keeps it
   counted         boolean not null default true,    -- false leaves it out of the totals
   date            date not null,                    -- the day it started, where it was recorded
@@ -35,6 +35,11 @@ create table if not exists public.cardio_workouts (
   updated_at      timestamptz,
   check (ended_at > started_at)
 );
+-- For a logbook that ran this script before walks and Other were kept.
+alter table public.cardio_workouts drop constraint if exists cardio_workouts_activity_check;
+alter table public.cardio_workouts add constraint cardio_workouts_activity_check
+  check (activity in ('hike', 'run', 'mtb', 'ride', 'walk', 'other'));
+
 create index if not exists cardio_workouts_date on public.cardio_workouts (date);
 
 -- One row. The phone's key itself is never stored, only a fingerprint (SHA-256) of it.

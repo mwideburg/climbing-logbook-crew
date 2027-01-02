@@ -38,6 +38,9 @@ finish(() => {
     eq('a missed week does', overview([w('2026-12-28'), w('2026-12-29'), w('2026-12-14'), w('2026-12-15')], 2, TODAY).streak, 1);
     eq('nothing yet', [overview([], 2, TODAY).streak, overview([], 2, TODAY).totals], [0, []]);
     eq('left out of the totals', overview([w('2026-12-28', { counted: false })], 1, TODAY).week.active, 0);
+    eq('walks and Other don’t count, until they’re changed', [overview([w('2026-12-28', { activity: 'walk' }), w('2026-12-29', { activity: 'other' })], 1, TODAY).week.active,
+        overview([w('2026-12-29', { activity: 'hike' })], 1, TODAY).week.active], [0, 1]);
+    eq('a walk doesn’t push out a hike recorded at the same time', [...copies([w('2026-12-29', { activity: 'walk', seconds: 9000 }), w('2026-12-29', { activity: 'hike' })])], []);
     eq('routes', [parse('#/cardio'), parse('#/cardio/setup').name, parse(href('workout', { workoutId: 'A/1' })).params.workoutId], [{ name: 'cardio', params: {} }, 'cardioSetup', 'A/1']);
     eq('settings', [settingsProblem({ birthYear: 1990, maxHr: null }, TODAY), !!settingsProblem({ birthYear: 90, maxHr: null }, TODAY), !!settingsProblem({ birthYear: null, maxHr: NaN }, TODAY)], [null, true, true]);
 
@@ -51,11 +54,11 @@ finish(() => {
     const always = (rule, ok, where) => { broken[rule] ??= null; if (!ok && !broken[rule]) broken[rule] = where; };
     for (let round = 0; round < 300; round++) {
         const today = ['2026-12-30', '2027-01-01', '2027-01-03', '2028-02-29', '2027-03-14', '2027-11-07'][round % 6], goal = 1 + below(5);
-        const list = Array.from({ length: below(60) }, () => w(addDays(today, -below(90)), { at: below(500), seconds: 60 + below(9000), meters: below(20000), hasHeart: !!below(2), counted: !!below(8), activity: ['hike', 'run', 'mtb', 'ride'][below(4)] }));
+        const list = Array.from({ length: below(60) }, () => w(addDays(today, -below(90)), { at: below(500), seconds: 60 + below(9000), meters: below(20000), hasHeart: !!below(2), counted: !!below(8), activity: ['hike', 'run', 'mtb', 'ride', 'walk', 'other'][below(6)] }));
         const mixed = [...list].map(x => [below(1e6), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
         const a = overview(list, goal, today), b = overview(mixed, goal, today), at = `round ${round}`;
         always('random: the order they arrive in doesn’t matter', JSON.stringify([a, [...a.copies].sort()]) === JSON.stringify([b, [...b.copies].sort()]) && JSON.stringify(newestFirst(list)) === JSON.stringify(newestFirst(mixed)), at);
-        const used = list.filter(x => x.counted && !a.copies.has(x.workoutId));
+        const used = list.filter(x => x.counted && !['walk', 'other'].includes(x.activity) && !a.copies.has(x.workoutId));
         always('random: totals add up', sum(a.totals.map(t => t.count)) === used.length && sum(a.totals.map(t => t.meters)) === sum(used.map(x => x.meters)), at);
         always('random: weeks add up', a.weeks.every(k => k.meters === sum(used.filter(x => x.date >= k.start && x.date <= addDays(k.start, 6)).map(x => x.meters))), at);
         let streak = a.weeks[11].active >= goal ? 1 : 0;

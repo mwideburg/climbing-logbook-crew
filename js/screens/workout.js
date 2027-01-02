@@ -74,6 +74,8 @@ function details({ item: w, busy }, actions) {
             h('label', { class: 'field__label', for: 'workout-activity' }, 'Activity'),
             h('select', { id: 'workout-activity', class: 'field__select', disabled: busy, onChange: (e) => actions.setActivity(e.target.value) },
                 Object.entries(ACTIVITIES).map(([key, { name }]) => h('option', { value: key, selected: key === w.activity }, name)))),
-        h('button', { type: 'button', class: 'btn btn--secondary', disabled: busy, onClick: () => actions.setCounted(!w.counted) },
-            w.counted ? 'Leave Out of Totals' : 'Count in Totals'));
+        ACTIVITIES[w.activity].counts
+            ? h('button', { type: 'button', class: 'btn btn--secondary', disabled: busy, onClick: () => actions.setCounted(!w.counted) },
+                w.counted ? 'Leave Out of Totals' : 'Count in Totals')
+            : h('p', { class: 'stats__text' }, `${ACTIVITIES[w.activity].plural === 'Other' ? 'Other workouts don’t' : 'Walks don’t'} count toward your goal or totals. If this was a hike, run or ride, change it above and it will.`));
 }

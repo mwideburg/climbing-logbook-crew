@@ -7,11 +7,16 @@
 import { addDays, weekOf } from './stats.js';
 
 export const ACTIVITIES = {
-    hike: { name: 'Hike', plural: 'Hikes' },
-    run: { name: 'Run', plural: 'Runs' },
-    mtb: { name: 'Mountain Bike', plural: 'Mountain Biking' },
-    ride: { name: 'Bike Ride', plural: 'Bike Rides' },
+    hike: { name: 'Hike', plural: 'Hikes', counts: true },
+    run: { name: 'Run', plural: 'Runs', counts: true },
+    mtb: { name: 'Mountain Bike', plural: 'Mountain Biking', counts: true },
+    ride: { name: 'Bike Ride', plural: 'Bike Rides', counts: true },
+    // Kept, but left out of the goal and totals until they're changed to one of the above.
+    walk: { name: 'Walk', plural: 'Walks', counts: false },
+    other: { name: 'Other', plural: 'Other', counts: false },
 };
+/** Whether a workout is part of the goal and totals. */
+export const counts = (w) => w.counted && ACTIVITIES[w.activity].counts;
 /** Zones as parts of your max heart rate. */
 export const ZONES = [
     { name: 'Warm Up', from: 0.5 }, { name: 'Easy', from: 0.6 }, { name: 'Steady', from: 0.7 }, { name: 'Hard', from: 0.8 }, { name: 'Max', from: 0.9 },
@@ -99,7 +104,7 @@ const byTime = (a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt) || be
 export function copies(workouts) {
     const better = (a, b) => (b.hasHeart - a.hasHeart) || b.seconds - a.seconds || before(a.workoutId, b.workoutId);
     const kept = [], extra = new Set();
-    for (const w of workouts.filter(x => x.counted).sort(better)) {
+    for (const w of workouts.filter(counts).sort(better)) {
         const from = Date.parse(w.startedAt), to = Date.parse(w.endedAt);
         const overlaps = kept.some(k => Math.min(to, k.to) - Math.max(from, k.from) > Math.min(to - from, k.to - k.from) / 2);
         if (overlaps) extra.add(w.workoutId);
@@ -120,7 +125,7 @@ const sum = (list, what) => list.reduce((n, w) => n + (w[what] || 0), 0);
  */
 export function overview(workouts, goal, today) {
     const twice = copies(workouts);
-    const counted = workouts.filter(w => w.counted && !twice.has(w.workoutId) && w.date <= today);
+    const counted = workouts.filter(w => counts(w) && !twice.has(w.workoutId) && w.date <= today);
     const inWeek = (start) => counted.filter(w => w.date >= start && w.date <= addDays(start, 6));
     const activeDays = (list) => new Set(list.map(w => w.date)).size;
     const thisWeek = weekOf(today), current = inWeek(thisWeek);

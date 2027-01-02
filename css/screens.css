@@ -202,6 +202,7 @@
 .workout-row__marker--hike { background: var(--gold); }
 .workout-row__marker--run { background: var(--blue); }
 .workout-row__marker--ride { background: var(--rust); }
+.workout-row__marker--walk, .workout-row__marker--other { background: var(--subtle); }
 .workout-row__text { flex-grow: 1; min-width: 0; display: flex; flex-direction: column; }
 .workout-row__name { font-family: var(--font-console); font-size: 19px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; }
 .workout-row__detail { font-family: var(--font-sans); font-size: 14px; font-weight: 400; letter-spacing: 0; color: var(--muted); }

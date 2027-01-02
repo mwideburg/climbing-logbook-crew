@@ -13,7 +13,7 @@ import { topbar } from '../components/topbar.js';
 import { loadError } from '../components/load-error.js';
 import { columnChart } from '../components/charts.js';
 import { formatShortDate } from '../logic/format.js';
-import { ACTIVITIES, overview, miles, milesText, feetText, timeText } from '../logic/cardio.js';
+import { ACTIVITIES, counts, overview, miles, milesText, feetText, timeText } from '../logic/cardio.js';
 
 const plural = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -89,7 +89,7 @@ function totals(o) {
 
 function list({ workouts, shown }, o, today, actions) {
     return section('Every Workout', h('div', { class: 'card' }, workouts.slice(0, shown).map(w => {
-        const out = !w.counted ? 'Not counted' : o.copies.has(w.workoutId) ? 'Recorded twice, counted once' : null;
+        const out = !counts(w) ? 'Not counted' : o.copies.has(w.workoutId) ? 'Recorded twice, counted once' : null;
         return h('button', { type: 'button', class: ['workout-row', out && 'workout-row--out'], onClick: () => actions.open(w.workoutId) },
             h('span', { class: ['workout-row__marker', `workout-row__marker--${w.activity}`] }),
             h('span', { class: 'workout-row__text' },

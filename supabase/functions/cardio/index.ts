@@ -1,4 +1,4 @@
-// Receives workouts from Health Auto Export on your iPhone and saves the hikes, runs and rides.
+// Receives workouts from Health Auto Export on your iPhone and saves the hikes, runs, rides and walks.
 // CARDIO.md has the setup.
 //
 // Turn "Verify JWT" off for it: a phone has no sign-in to send. Instead every request needs the phone
@@ -31,6 +31,8 @@ export function activityOf(name: unknown, indoor: boolean): string | null {
   const text = String(name ?? '').toLowerCase()
   if (/hik/.test(text)) return 'hike'
   if (/wheelchair|hand ?cycl/.test(text)) return null
+  if (/\bwalk/.test(text)) return 'walk'
+  if (/^other\b/.test(text)) return 'other'   // the watch didn't say what it was, so you can in the app
   if (/\brun/.test(text)) return 'run'
   if (/cycl|\bbik|\bride/.test(text)) return indoor || /indoor/.test(text) ? 'ride' : 'mtb'
   return null
@@ -132,11 +134,11 @@ export function convert(w: Any): Workout | null {
   }
 }
 
-/** Why a workout wasn't kept, such as 'Yoga: not a hike, run or ride'. Says nothing about where or when. */
+/** Why a workout wasn't kept, such as 'Yoga: not a kind this keeps'. Says nothing about where or when. */
 export function whySkipped(w: Any): string {
   const name = String(w?.name ?? 'No name').slice(0, 60)
   const indoor = w?.isIndoor === true || /indoor/i.test(String(w?.location ?? ''))
-  if (!activityOf(w?.name, indoor)) return `${name}: not a hike, run or ride`
+  if (!activityOf(w?.name, indoor)) return `${name}: not a kind this keeps`
   if (!String(w?.id ?? '').trim()) return `${name}: no ID. Choose export version 2`
   const shape = (time: unknown) => String(time ?? 'nothing').slice(0, 40).replace(/\d/g, '0')
   if (!parseTime(w?.start) || !parseTime(w?.end)) return `${name}: a time like ${shape(w?.start)} can't be read`

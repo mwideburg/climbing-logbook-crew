@@ -106,6 +106,22 @@ finish(async () => {
     location.hash = '#/cardio/nope';
     check('one that isn’t there', !!await until(() => /isn’t in your log/.test(text())));
 
+    add('O1', 50, { activity: 'other' });
+    await open();
+    await until(() => $('.week'));
+    const count = () => $$('.workout-row--still').map(r => r.textContent).join();
+    const before = count();
+    location.hash = '#/cardio/O1';
+    await until(() => /Other workouts don’t count/.test(text()));
+    check('Other can’t be counted as it is', !byText('button', 'Leave Out of Totals'));
+    $('#workout-activity').value = 'hike';
+    $('#workout-activity').dispatchEvent(new Event('change', { bubbles: true }));
+    await until(() => byText('button', 'Leave Out of Totals'));
+    eq('changed to a hike', [db.cardio_workouts.at(-1).activity, db.cardio_workouts.at(-1).activity_fixed], ['hike', true]);
+    await open();
+    await until(() => $('.week') && count() !== before);
+    check('and then it counts', /Hikes.*2×/.test(count()), count());
+
     // ---- When it fails ----
     location.hash = '#/cardio/W3';
     await until(() => $('.heart-line'));
