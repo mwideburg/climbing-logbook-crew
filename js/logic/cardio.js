@@ -41,6 +41,20 @@ export function speed({ activity, meters, seconds }) {
     return { label, text: `${Math.floor(pace / 60)}:${String(pace % 60).padStart(2, '0')} /mi` };
 }
 
+// ---- Syncing ----
+
+/** The shortcut's name on the iPhone. CARDIO.md tells people to call it exactly this. */
+export const SHORTCUT = 'Sync Cardio';
+
+/**
+ * The link that runs the shortcut, which has Health Auto Export send new workouts. returnTo is opened
+ * when it's done; leave it out for the Home Screen app, because iOS would open it in Safari instead.
+ */
+export function syncLink(returnTo) {
+    const name = encodeURIComponent(SHORTCUT);
+    return returnTo ? `shortcuts://x-callback-url/run-shortcut?name=${name}&x-success=${encodeURIComponent(returnTo)}` : `shortcuts://run-shortcut?name=${name}`;
+}
+
 // ---- Heart rate ----
 
 /** { bpm, estimated }, or null without a max or a birth year. The estimate is 208 - 0.7 x age (Tanaka, 2001). */

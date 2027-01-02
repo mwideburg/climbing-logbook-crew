@@ -372,6 +372,7 @@ Backups are the user's job and are never committed, because forks are public. Wh
 
 [CARDIO.md](CARDIO.md) has the setup. Health Auto Export on the user's iPhone posts workouts to the `cardio` Edge Function, which converts them and calls `cardio_save` in the database (`add-cardio.sql`).
 
+- **Sync Cardio** is a link to an iOS shortcut, which has Health Auto Export send what's new. The page can't see the result, so it reloads the list a few times after coming back.
 - **The phone's key:** the app makes it and stores only its SHA-256. `cardio_save` checks it on every call, before the function reads the request. Only the service role may run `cardio_save`, and nothing else in the function uses that role.
 - **Sending again is safe:** workouts are upserted on Apple Health's ID. An activity changed in the app, and `counted`, are kept, and missing data never erases what's there.
 - **Size:** heart rate is thinned to 1,500 readings and a route to 2,000 points. The list loads neither.

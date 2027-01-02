@@ -167,6 +167,7 @@
 }
 .bottom-bar > * { display: block; max-width: calc(var(--max-width) - 2 * var(--pad-screen)); margin: 0 auto; }
 .btn--bar { height: 60px; }
+.btn--link { display: flex; flex-shrink: 0; align-items: center; justify-content: center; text-decoration: none; }
 
 /* ---- Textarea ---- */
 .field__textarea {

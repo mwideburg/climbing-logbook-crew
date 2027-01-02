@@ -48,6 +48,21 @@ finish(async () => {
     await until(() => $('#cardio-goal'));
     check('it’s shown only once', !text().includes('log_') && !!byText('button', 'Replace Phone Key'), text());
 
+    // ---- Syncing ----
+    await open();
+    await until(() => /on your iPhone/.test(text()));
+    check('on a computer, it says to use the iPhone', !$('a.btn'));
+    Object.defineProperty(navigator, 'userAgent', { configurable: true, value: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)' });
+    await open();
+    const link = await until(() => $('a.btn'));
+    check('on an iPhone, the button runs the shortcut', link.textContent === 'Sync Cardio' && link.href.startsWith('shortcuts://x-callback-url/run-shortcut?name=Sync%20Cardio&x-success='), link.href);
+    link.addEventListener('click', e => e.preventDefault());   // there are no shortcuts here
+    link.click();
+    add('NEW', 1);
+    document.dispatchEvent(new Event('visibilitychange'));
+    check('coming back shows what it sent', !!await until(() => $('button.workout-row')));
+    db.cardio_workouts.length = 0;
+
     // ---- The list ----
     add('W1', 0);
     add('W2', 0, { avg_hr: null, max_hr: null, heart: null, source: 'Strava' });   // the same ride, from another app

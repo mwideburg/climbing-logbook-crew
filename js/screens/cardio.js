@@ -2,10 +2,11 @@
 //
 // data: {
 //   today,
+//   syncLink (runs the shortcut on an iPhone; null on anything else),
 //   cardio: { workouts (newest first, null while loading), settings, measure ('miles' | 'time'),
 //             shown (how many of the list), missing (add-cardio.sql hasn't been run), error }
 // }
-// actions: { back(), setup(), open(workoutId), setMeasure(key), showMore(), retry() }
+// actions: { back(), syncing() (the shortcut was started), setup(), open(workoutId), setMeasure(key), showMore(), retry() }
 
 import { h } from '../dom.js';
 import { topbar } from '../components/topbar.js';
@@ -24,7 +25,7 @@ export function render(container, data, actions) {
     );
 }
 
-function content({ cardio, today }, actions) {
+function content({ cardio, today, syncLink }, actions) {
     if (cardio.missing) {
         return h('p', { class: 'empty' }, 'Cardio isn’t set up yet. CARDIO.md in your repository has the steps, starting with add-cardio.sql.');
     }
@@ -32,11 +33,16 @@ function content({ cardio, today }, actions) {
         return cardio.error ? loadError('Couldn’t load your cardio.', actions.retry) : h('p', { class: 'empty' }, 'Scanning…');
     }
     const setup = h('button', { type: 'button', class: 'btn btn--secondary', onClick: actions.setup }, 'Cardio Setup');
+    // A link, not a button: only a real tap on a link opens another app reliably.
+    const sync = cardio.settings.keyMadeAt && (syncLink
+        ? h('a', { class: 'btn btn--primary btn--link', href: syncLink, onClick: actions.syncing }, 'Sync Cardio')
+        : h('p', { class: 'stats__text' }, 'To bring in new workouts, open this page on your iPhone and tap Sync Cardio.'));
     if (!cardio.workouts.length) {
-        return [h('p', { class: 'empty' }, 'No workouts yet. Connect your phone in Cardio Setup, then record a hike, run or ride on your watch.'), setup];
+        return [h('p', { class: 'empty' }, cardio.settings.keyMadeAt ? 'No workouts yet. Sync to bring in your hikes, runs and rides.'
+            : 'No workouts yet. Connect your phone in Cardio Setup, then record a hike, run or ride on your watch.'), sync, setup];
     }
     const o = overview(cardio.workouts, cardio.settings.weeklyDays, today);
-    return [thisWeek(o), perWeek(o, cardio.measure, actions), totals(o), list(cardio, o, today, actions), setup];
+    return [sync, thisWeek(o), perWeek(o, cardio.measure, actions), totals(o), list(cardio, o, today, actions), setup];
 }
 
 const section = (title, ...children) => h('section', { class: 'stats__section' }, h('h2', { class: 'section-title' }, title), ...children);

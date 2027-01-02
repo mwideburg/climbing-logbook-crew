@@ -1,5 +1,5 @@
 // The numbers behind the Cardio screens, by example and then on random weeks (the same ones every run).
-import { overview, copies, speed, timeText, milesText, feetText, maxHeartRate, zoneOf, zoneSeconds, stretches, drawn, newestFirst, settingsProblem } from '../js/logic/cardio.js';
+import { overview, copies, speed, timeText, milesText, feetText, maxHeartRate, zoneOf, zoneSeconds, stretches, drawn, newestFirst, settingsProblem, syncLink } from '../js/logic/cardio.js';
 import { addDays } from '../js/logic/stats.js';
 import { parse, href } from '../js/router.js';
 import { check, eq, finish } from './helpers.js';
@@ -40,6 +40,9 @@ finish(() => {
     eq('left out of the totals', overview([w('2026-12-28', { counted: false })], 1, TODAY).week.active, 0);
     eq('routes', [parse('#/cardio'), parse('#/cardio/setup').name, parse(href('workout', { workoutId: 'A/1' })).params.workoutId], [{ name: 'cardio', params: {} }, 'cardioSetup', 'A/1']);
     eq('settings', [settingsProblem({ birthYear: 1990, maxHr: null }, TODAY), !!settingsProblem({ birthYear: 90, maxHr: null }, TODAY), !!settingsProblem({ birthYear: null, maxHr: NaN }, TODAY)], [null, true, true]);
+
+    eq('the sync link', [syncLink(null), syncLink('https://a.b/c/#/cardio')],
+        ['shortcuts://run-shortcut?name=Sync%20Cardio', 'shortcuts://x-callback-url/run-shortcut?name=Sync%20Cardio&x-success=https%3A%2F%2Fa.b%2Fc%2F%23%2Fcardio']);
 
     // Random logs.
     let seed = 99;

@@ -1,8 +1,8 @@
 # Cardio from Apple Health
 
-Your hikes, runs and mountain bike rides, with heart rate and GPS, in your own database. Your watch records them, and an iPhone app called **Health Auto Export** sends them here.
+Your hikes, runs and mountain bike rides, with heart rate and GPS, in your own database. Your watch records them, and when you tap **Sync Cardio**, an iPhone app called **Health Auto Export** sends the new ones here.
 
-You need an iPhone, something that measures heart rate (such as an Apple Watch), and about 20 minutes. Health Auto Export is free for 7 days. After that, automatic sending needs its Premium plan.
+You need an iPhone, something that measures heart rate (such as an Apple Watch), and about 20 minutes. Health Auto Export is free for 7 days. After that, this setup needs its Premium plan.
 
 Do the steps in order. Each ends with a **Check**.
 
@@ -50,7 +50,7 @@ Keep the key private. All it can do is add cardio workouts and refresh ones sent
    | Date range | Since Last Sync |
    | Batch Requests | On |
 
-3. Turn on **Background App Refresh** for it in your iPhone's settings.
+3. Keep the automation **enabled**. Automatic runs are optional: with them, and **Background App Refresh** in your iPhone's settings, workouts can also arrive by themselves.
 
 **Check:** nothing yet. That's step 5.
 
@@ -61,13 +61,22 @@ Keep the key private. All it can do is add cardio workouts and refresh ones sent
 
 **Check:** the distance and time match your watch, and there's a heart rate chart and a route.
 
-## 6. Bring in older workouts
+## 6. Make the Sync Cardio shortcut
+
+1. In Apple's **Shortcuts** app, make a new shortcut and name it exactly `Sync Cardio`.
+2. Add the action **Run Custom Automation** from Auto Export, and choose the automation from step 4.
+3. Run it once in the Shortcuts app, and allow what it asks for.
+4. In your logbook, open **Cardio** and tap **Sync Cardio**. Your iPhone may ask whether to open Shortcuts: allow it.
+
+**Check:** the shortcut runs without an error, and you're back on the Cardio page. From the Home Screen app, switch back yourself.
+
+## 7. Bring in older workouts
 
 Use **Manual Upload** again with older dates, **two weeks at a time**: routes are big, and a request that's too big is refused. Sending the same days twice is safe.
 
 ## Good to know
 
-- **Timing:** your iPhone decides when apps run in the background, and workouts can only be read while it's unlocked. One can take hours to show up. Opening Health Auto Export helps.
+- **Timing:** a workout has to reach Apple Health on your iPhone first, which can take a few minutes after you stop your watch. If one is missing, tap **Sync Cardio** again.
 - **What's kept:** hikes, runs and bike rides. Anything else is skipped.
 - **Bike rides:** outdoor ones are called Mountain Bike and indoor ones Bike Ride. Change a single one on its page, and it stays changed.
 - **Recorded in two apps:** overlapping workouts count once. The one with heart rate wins.
@@ -78,6 +87,7 @@ Use **Manual Upload** again with older dates, **two weeks at a time**: routes ar
 
 | What you see | What to do |
 |---|---|
+| Tapping Sync Cardio does nothing, or the shortcut isn't found | The shortcut's name must be exactly `Sync Cardio` |
 | 401, *phone key is missing* or *wrong* | Check the header, or make a new key |
 | 401, *Missing authorization header* | Turn **Verify JWT** off (step 2) |
 | 400, *No workouts in there* | Set the data type to Workouts |
@@ -87,4 +97,4 @@ Use **Manual Upload** again with older dates, **two weeks at a time**: routes ar
 
 ## Turning it off
 
-Delete the automation on your phone and the `cardio` function in Supabase. Your workouts stay in your logbook.
+Delete the shortcut and the automation on your phone and the `cardio` function in Supabase. Your workouts stay in your logbook.

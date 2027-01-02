@@ -35,7 +35,7 @@ import * as statsScreen from './screens/stats.js';
 import * as cardioScreen from './screens/cardio.js';
 import * as workoutScreen from './screens/workout.js';
 import * as cardioSetupScreen from './screens/cardio-setup.js';
-import { newestFirst, settingsProblem } from './logic/cardio.js';
+import { newestFirst, settingsProblem, syncLink } from './logic/cardio.js';
 import { compare, withGym, syncProblem } from './logic/board-sync.js';
 import { withRules } from './logic/climb-rules.js';
 
@@ -94,7 +94,7 @@ function render(s) {
             if (s.stats) statsScreen.render(root, { today: localToday(), stats: s.stats }, statsActions);
             break;
         case 'cardio':
-            if (s.cardio) cardioScreen.render(root, { today: localToday(), cardio: s.cardio }, cardioActions);
+            if (s.cardio) cardioScreen.render(root, { today: localToday(), cardio: s.cardio, syncLink: cardioSyncLink() }, cardioActions);
             break;
         case 'workout':
             if (s.workout) workoutScreen.render(root, { today: localToday(), workout: s.workout, settings: s.cardio?.settings }, workoutActions);
@@ -378,7 +378,25 @@ async function changeWorkout(change) {
     if (state.get().workout?.workoutId === workoutId) updateWorkout({ busy: false });
 }
 
+/** Only an iPhone has Apple Health. */
+function cardioSyncLink() {
+    if (!/iPhone/.test(navigator.userAgent)) return null;
+    return syncLink(navigator.standalone ? null : location.href);
+}
+
+let syncStarted = false;   // the shortcut was started from here
+
+// Back from the shortcut: what it sent can still be on its way, so look now and twice more.
+document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || !syncStarted) return;
+    syncStarted = false;
+    for (const wait of [0, 5000, 20000]) {
+        setTimeout(() => { if (state.get().route.name === 'cardio' && state.get().cardio) loadCardio(); }, wait);
+    }
+});
+
 const cardioActions = {
+    syncing() { syncStarted = true; },
     back: () => router.go('home'),
     setup: () => router.go('cardioSetup'),
     open: (workoutId) => router.go('workout', { workoutId }),
