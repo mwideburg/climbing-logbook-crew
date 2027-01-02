@@ -132,6 +132,17 @@ export function convert(w: Any): Workout | null {
   }
 }
 
+/** Why a workout wasn't kept, such as 'Yoga: not a hike, run or ride'. Says nothing about where or when. */
+export function whySkipped(w: Any): string {
+  const name = String(w?.name ?? 'No name').slice(0, 60)
+  const indoor = w?.isIndoor === true || /indoor/i.test(String(w?.location ?? ''))
+  if (!activityOf(w?.name, indoor)) return `${name}: not a hike, run or ride`
+  if (!String(w?.id ?? '').trim()) return `${name}: no ID. Choose export version 2`
+  const shape = (time: unknown) => String(time ?? 'nothing').slice(0, 40).replace(/\d/g, '0')
+  if (!parseTime(w?.start) || !parseTime(w?.end)) return `${name}: a time like ${shape(w?.start)} can't be read`
+  return `${name}: it ends before it starts`
+}
+
 // ---- Requests ----
 
 const env = (name: string) => (globalThis as Any).Deno?.env.get(name) as string | undefined
@@ -182,8 +193,14 @@ export async function handle(req: Request): Promise<Response> {
   const sent = body?.data?.workouts ?? body?.workouts
   if (!Array.isArray(sent)) return answer(400, { error: 'No workouts in there. Choose Workouts as the data type.' })
 
-  const workouts = sent.map(convert).filter((w): w is Workout => w !== null)
-  const result = { added: 0, already_here: 0, skipped: sent.length - workouts.length }   // skipped: other kinds of workouts
+  const workouts: Workout[] = [], skipped: string[] = []
+  for (const w of sent) {
+    const ours = convert(w)
+    if (ours) workouts.push(ours)
+    else skipped.push(whySkipped(w))
+  }
+  if (skipped.length) console.log(`Skipped ${skipped.length}:`, [...new Set(skipped)].join('; '))
+  const result = { added: 0, already_here: 0, skipped }
   for (let i = 0; i < workouts.length; i += 10) {
     const { body: saved, error } = await save(key, workouts.slice(i, i + 10))
     if (error) {

@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { makeDb, as, UID } from '../voice/db.mjs';
-const { handle, convert, parseTime, activityOf } = await import('../../supabase/functions/cardio/index.ts');
+const { handle, convert, parseTime, activityOf, whySkipped } = await import('../../supabase/functions/cardio/index.ts');
 
 let passed = 0, failed = 0;
 const check = (name, ok, detail = '') => { ok ? passed++ : failed++; if (!ok) console.log('FAIL', name, JSON.stringify(detail)); };
@@ -40,6 +40,9 @@ const wild = convert(phone({ heartRateData: [{ date: at(5), Avg: 0 }, { date: 'x
 eq('nonsense readings are dropped', [wild.heart, wild.route], [null, null]);
 eq('unusable workouts are skipped', [convert(phone({ id: '' })), convert(phone({ end: at(0) })), convert(phone({ start: null })), convert(null), convert(7)], [null, null, null, null, null]);
 
+eq('and says why', [phone({ name: 'Outdoor Walk' }), phone({ id: '' }), phone({ start: '12/28/26, 8:00 AM' }), phone({ end: at(0) }), null].map(whySkipped),
+    ['Outdoor Walk: not a hike, run or ride', 'Hiking: no ID. Choose export version 2', 'Hiking: a time like 00/00/00, 0:00 AM can\'t be read', 'Hiking: it ends before it starts', 'No name: not a hike, run or ride']);
+
 // ---- The database ----
 const db = await makeDb();
 const before = JSON.stringify((await db.query('select * from climbs order by 1')).rows);
@@ -72,8 +75,8 @@ eq('a wrong key is refused', [(await send({ data: { workouts: [phone()] } }, KEY
 eq('a visit with the browser shows it’s running', await send(null, null, 'GET'), [200, { cardio: 'ready' }]);
 eq('not JSON', (await send('hello'))[0], 400);
 eq('not workouts', (await send({ data: { metrics: [] } }))[0], 400);
-eq('saved, and other kinds skipped', await send({ data: { workouts: [phone(), phone({ id: 'A-2', name: 'Yoga' })] } }), [200, { added: 1, already_here: 0, skipped: 1 }]);
-eq('sent twice is saved once', await send({ data: { workouts: [phone(), phone()] } }), [200, { added: 0, already_here: 2, skipped: 0 }]);
+eq('saved, and other kinds skipped', await send({ data: { workouts: [phone(), phone({ id: 'A-2', name: 'Yoga' })] } }), [200, { added: 1, already_here: 0, skipped: ['Yoga: not a hike, run or ride'] }]);
+eq('sent twice is saved once', await send({ data: { workouts: [phone(), phone()] } }), [200, { added: 0, already_here: 2, skipped: [] }]);
 await as(db, OWNER, `update cardio_workouts set activity = 'run', activity_fixed = true, counted = false where workout_id = 'A-1'`);
 await send({ data: { workouts: [phone({ route: [], heartRateData: [], distance: { qty: 4, units: 'mi' } })] } });
 const kept = (await rows('activity, counted, meters, jsonb_array_length(heart) h, jsonb_array_length(route) r'))[0];
